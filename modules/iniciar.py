@@ -48,7 +48,11 @@ def coletar_dados() -> bool:
         logger.warning("User setup cancelled before creating a profile")
         return False
 
-    idade = int(profile["idade"])
+    try:
+        idade = int(profile["idade"])
+    except (TypeError, ValueError):
+        logger.warning("User setup returned an invalid age")
+        return False
     if idade < 18:
         save_json(USER_DATA_FILE, {"idade": idade})
         return True
@@ -84,13 +88,16 @@ def checar_senha(primeira_vez: bool = False) -> bool:
         return True
 
     dados = load_json(USER_DATA_FILE, {})
-    if not dados:
+    if not isinstance(dados, dict) or not dados:
         return False
 
     def validar(senha: str) -> bool:
         valid = False
         if dados.get("password_hash") and dados.get("password_salt"):
-            valid = verify_password(senha, dados["password_salt"], dados["password_hash"])
+            try:
+                valid = verify_password(senha, dados["password_salt"], dados["password_hash"])
+            except (TypeError, ValueError):
+                logger.warning("Stored password credentials are invalid")
         elif "senha" in dados:
             # Migração automática do formato antigo (texto puro) para PBKDF2.
             valid = senha == str(dados.get("senha", ""))

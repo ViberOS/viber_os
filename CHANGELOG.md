@@ -6,6 +6,21 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ---
 
+## [1.2.1] - 23-09-2026
+
+**Patch de Estabilidade** — atualização pequena de correções após a migração para Textual.
+
+### Corrigido
+- Barra de rolagem e roda do mouse voltam a funcionar no Vibash e no menu principal.
+- Transições do cadastro atualizam os campos em um único frame sem desfocar o campo de entrada.
+- Vibe Invaders verifica colisões após mover projéteis, sincroniza alcance visual e físico do canhão e continua funcionando sem dispositivo de som.
+- Áudio volta após desmutar mesmo com reprodução automática desligada; efeitos não repetem tentativas de inicialização a cada disparo.
+- Calendário desenha o dia selecionado como texto literal, evitando interpretar colchetes como marcação Rich.
+- Configurações, credenciais e saves com tipos inesperados deixam de interromper a inicialização; trilhas temporárias respeitam o modo mudo.
+- Histórico de conquistas ignora entradas JSON inválidas em vez de interromper o primeiro login.
+
+---
+
 ## [1.2.0] - 19-08-2026
 
 ### Adicionado

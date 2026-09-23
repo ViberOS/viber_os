@@ -14,7 +14,10 @@ from modules.space_invader.config import WIDTH, HEIGHT
 from modules.space_invader import sound
 from modules.space_invader.boss import Boss
 
-BOSS_WAVE = int(os.environ.get("VIBEROS_BOSS_WAVE", "10"))
+try:
+    BOSS_WAVE = max(2, int(os.environ.get("VIBEROS_BOSS_WAVE", "10")))
+except ValueError:
+    BOSS_WAVE = 10
 
 
 def _formation_linha() -> list:
@@ -106,29 +109,32 @@ class Game:
                     self.boss.hit()
                     self.bullet = None
 
-            # canhão × player
-            if self.boss.cannon_active:
-                cannon_progress = int((24 - self.boss._cannon_timer) / 24 * HEIGHT)
-                cannon_bottom = self.boss.y + 3 + cannon_progress
-                if (self.boss._cannon_x == self.player_pos
-                        and cannon_bottom >= HEIGHT - 1):
-                    self.game_over = True
-                    sound.play_defeat()
-                    return
-
-            # bala do boss × player
-            for bull in self.boss.bullets:
-                if (int(bull[1]) >= HEIGHT - 1
-                        and abs(int(bull[0]) - self.player_pos) <= 1):
-                    self.game_over = True
-                    sound.play_defeat()
-                    return
-
             self.boss.update(self.player_pos)
 
             if self.boss.defeated:
                 self.victory = True
                 self.score += 500
+                return
+
+            # Verifica depois do movimento: na atualização seguinte as balas
+            # que cruzarem a última linha já terão sido descartadas pelo Boss.
+            if self.boss.hp > 0:
+                if self.boss.cannon_active:
+                    travel = HEIGHT - 1 - (self.boss.y + 3)
+                    progress = 1 - self.boss._cannon_timer / self.boss._cannon_duration
+                    cannon_bottom = self.boss.y + 3 + round(progress * travel)
+                    if self.boss._cannon_x == self.player_pos and cannon_bottom >= HEIGHT - 1:
+                        self.game_over = True
+
+                if any(
+                    int(bull[1]) >= HEIGHT - 1
+                    and abs(int(bull[0]) - self.player_pos) <= 1
+                    for bull in self.boss.bullets
+                ):
+                    self.game_over = True
+
+                if self.game_over:
+                    sound.play_defeat()
 
             return
 

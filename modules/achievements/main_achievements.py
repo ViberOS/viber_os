@@ -38,7 +38,7 @@ CONQUISTAS = [
 
 def _load() -> set[str]:
     data = load_json(_SAVE, [])
-    return set(data) if isinstance(data, list) else set()
+    return {item for item in data if isinstance(item, str)} if isinstance(data, list) else set()
 
 
 def _save(desbloqueadas: set[str]) -> None:

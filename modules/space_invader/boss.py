@@ -85,6 +85,7 @@ class Boss:
         # fase 3 — canhão
         self.cannon_active  = False
         self._cannon_timer  = 0
+        self._cannon_duration = 1
         self._cannon_x      = 0
         self._cannon_triggered_5  = False
         self._cannon_triggered_3  = False
@@ -195,12 +196,14 @@ class Boss:
             self._cannon_triggered_5 = True
             self.cannon_active = True
             self._cannon_timer = 56  # dura 2,3 segundos
+            self._cannon_duration = self._cannon_timer
             self._cannon_x = int(self.x)
 
         if is_vibe and self.hp <= 3 and not self._cannon_triggered_3:
             self._cannon_triggered_3 = True
             self.cannon_active = True
             self._cannon_timer = 64 # dura 2,5 segundos
+            self._cannon_duration = self._cannon_timer
             self._cannon_x = int(self.x)
 
         if self.cannon_active:
@@ -242,6 +245,8 @@ class Boss:
         self.hp -= 1
         sound.play_explosion()
         if self.hp <= 0:
+            self.bullets.clear()
+            self.cannon_active = False
             sound.play_defeat()
             # conquista só no modo vibe
             if getattr(config, '_current_style', 'retro') == 'vibe':
@@ -283,8 +288,10 @@ class Boss:
 
         # canhão — coluna descendo rápido (fase 3, só vibe)
         if self.cannon_active:
-            cannon_progress = int((24 - self._cannon_timer) / 24 * HEIGHT)
-            for cy in range(self.y + 3, min(HEIGHT, self.y + 3 + cannon_progress)):
+            travel = HEIGHT - 1 - (self.y + 3)
+            progress = 1 - self._cannon_timer / self._cannon_duration
+            cannon_bottom = self.y + 3 + round(progress * travel)
+            for cy in range(self.y + 3, min(HEIGHT, cannon_bottom + 1)):
                 if 0 <= self._cannon_x < WIDTH:
                     screen[cy][self._cannon_x] = "█"
 
@@ -312,6 +319,7 @@ class Boss:
 
         # durante a intro mostra painel de anúncio no lugar do jogo
         if not self.intro_done:
+            from modules.space_invader.game import BOSS_WAVE
             blink_on   = (self.intro_tick % 8) < 4
             titulo_cor = "bold red" if blink_on else "bold green"
 
@@ -321,7 +329,7 @@ class Boss:
 
             intro_text = Text(justify="center")
             intro_text.append(pad)
-            intro_text.append("⚠  WAVE 10  ⚠\n\n", style="bold green")
+            intro_text.append(f"⚠  WAVE {BOSS_WAVE}  ⚠\n\n", style="bold green")
             intro_text.append("VIBE DESTROYER\n\n", style="bold green")
             intro_text.append("prepara-se...\n",    style="green")
 

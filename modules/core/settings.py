@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import math
 
 from modules.core.paths import SETTINGS_FILE
 from modules.core.storage import load_json, save_json
 
-VERSION = "1.2.0"
-KERNEL_VERSION = "Viberlinux 1.2.0"
+VERSION = "1.2.1"
+KERNEL_VERSION = "Viberlinux 1.2.1"
 
 
 @dataclass(slots=True)
@@ -23,11 +24,29 @@ class SystemSettings:
     @classmethod
     def load(cls) -> "SystemSettings":
         raw = load_json(SETTINGS_FILE, {})
+        if not isinstance(raw, dict):
+            raw = {}
         valid = {key: value for key, value in raw.items() if key in cls.__dataclass_fields__}
         settings = cls(**valid)
-        settings.music_volume = max(0.0, min(float(settings.music_volume), 1.0))
-        settings.effects_volume = max(0.0, min(float(settings.effects_volume), 1.0))
-        settings.music_fade_ms = max(0, min(int(settings.music_fade_ms), 10_000))
+        defaults = cls()
+        for key in ("music_volume", "effects_volume"):
+            try:
+                value = float(getattr(settings, key))
+                if not math.isfinite(value):
+                    raise ValueError
+            except (TypeError, ValueError, OverflowError):
+                value = getattr(defaults, key)
+            setattr(settings, key, max(0.0, min(value, 1.0)))
+        try:
+            settings.music_fade_ms = max(0, min(int(settings.music_fade_ms), 10_000))
+        except (TypeError, ValueError, OverflowError):
+            settings.music_fade_ms = defaults.music_fade_ms
+        for key in ("music_autoplay", "music_shuffle", "show_changelog_after_update"):
+            if not isinstance(getattr(settings, key), bool):
+                setattr(settings, key, getattr(defaults, key))
+        for key in ("theme", "language"):
+            if not isinstance(getattr(settings, key), str):
+                setattr(settings, key, getattr(defaults, key))
         return settings
 
     def save(self) -> None:

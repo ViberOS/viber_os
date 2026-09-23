@@ -6,9 +6,11 @@ ViberOS combines a modern **Textual** TUI, Rich renderables, a Bash-inspired she
 
 ---
 
-## ✅ Current version: 1.2.0
+## ✅ Current version: 1.2.1 — Stability Patch
 
-Version **1.2.0 was released on 2026-08-19** and is the biggest structural migration of ViberOS so far.
+Released on **2026-09-23**, version 1.2.1 restores Vibash scrolling, smooths transitions between first-run setup steps, and fixes audio, Vibe Invaders, calendar, and saved-data issues. See the [changelog](CHANGELOG-ENGLISH.md) for details.
+
+Version 1.2.0, released on 2026-08-19, introduced the major Textual migration.
 
 ### 1.2.0 highlights
 
@@ -229,11 +231,12 @@ python main.py
 Run tests:
 
 ```bash
-pip install -r requirements-dev.txt
-pytest -q
+python -m unittest discover -s tests -v
 ```
 
-The official 1.2.0 UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich is intentionally kept as a rendering layer inside Textual widgets where it simplifies the code; it is not a competing second runtime.
+Regression tests cover saved data, audio, and game collisions. To check navigation, scrolling, and visual transitions, run `python main.py` in a terminal with the project dependencies installed.
+
+The current UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich is intentionally kept as a rendering layer inside Textual widgets where it simplifies the code; it is not a competing second runtime.
 
 For quick boss testing:
 

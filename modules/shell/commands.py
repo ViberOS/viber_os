@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shlex
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -299,7 +300,10 @@ class CommandProcessor:
         key, value = rest[0].lower(), rest[1].lower()
         try:
             if key == "volume":
-                settings.music_volume = max(0.0, min(float(value.replace(",", ".")), 1.0))
+                volume = float(value.replace(",", "."))
+                if not math.isfinite(volume):
+                    raise ValueError
+                settings.music_volume = max(0.0, min(volume, 1.0))
             elif key == "fade":
                 settings.music_fade_ms = max(0, min(int(value), 10_000))
             elif key in {"shuffle", "autoplay"}:
@@ -308,7 +312,7 @@ class CommandProcessor:
                 setattr(settings, f"music_{key}", value == "on")
             else:
                 return CommandResult([self._error("Configuração ainda não editável por comando.")])
-        except ValueError:
+        except (ValueError, OverflowError):
             return CommandResult([self._error("Valor inválido.")])
         settings.save()
         if key == "volume":

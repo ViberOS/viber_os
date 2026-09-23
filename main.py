@@ -26,6 +26,8 @@ def main() -> None:
             return
 
     dados = load_json(USER_DATA_FILE, {})
+    if not isinstance(dados, dict):
+        dados = {}
     idade_valida = "idade" in dados
     adulto_incompleto = False
     if idade_valida:
@@ -48,6 +50,10 @@ def main() -> None:
             desligamento()
             return
         dados = load_json(USER_DATA_FILE, {})
+        if not isinstance(dados, dict):
+            logger.error("User setup did not create a valid profile")
+            desligamento()
+            return
         primeira_vez = True
 
     if int(dados.get("idade", 0)) < 18:

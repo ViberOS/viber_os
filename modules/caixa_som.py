@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import time
 from pathlib import Path
 
 from pygame import mixer
@@ -42,6 +43,8 @@ class CaixaSom:
         self.musica_atual = MUSIC_STATE_FILE
 
         raw = load_json(MUSIC_STATE_FILE, {"musica_atual": "ViberOS.mp3"})
+        if not isinstance(raw, dict):
+            raw = {}
         old_current = str(raw.get("musica_atual", "ViberOS.mp3"))
         self._muted = bool(raw.get("muted", old_current == "mute"))
         self._current_track = "ViberOS.mp3" if old_current == "mute" else old_current
@@ -54,13 +57,18 @@ class CaixaSom:
         # mesma thread do event loop. Isso evita disputar o mixer entre
         # threads enquanto o terminal está em application mode.
         self._scheduler = None
+        self._audio_retry_after = 0.0
 
     def init(self) -> None:
         if not mixer.get_init():
+            if time.monotonic() < self._audio_retry_after:
+                raise RuntimeError("Audio device temporarily unavailable")
             try:
                 mixer.init()
+                self._audio_retry_after = 0.0
                 logger.info("Audio mixer initialized")
             except Exception:
+                self._audio_retry_after = time.monotonic() + 30.0
                 logger.exception("Failed to initialize audio mixer")
                 raise
 
@@ -95,8 +103,10 @@ class CaixaSom:
         return "mute" if self._muted else self._current_track
 
     def tocar_efeito(self, nome_efeito: str, volume: float = 1) -> None:
-        self.init()
+        if time.monotonic() < self._audio_retry_after:
+            return
         try:
+            self.init()
             efeito = mixer.Sound(Path(self.efeitos / nome_efeito))
             efeito.set_volume(max(0.0, min(volume * settings.effects_volume, 1.0)))
             efeito.play()
@@ -137,6 +147,10 @@ class CaixaSom:
 
         if nome == "mute":
             self.mutar()
+            return
+
+        if self._muted and not salvar_musica_atual:
+            # Trilhas temporárias de jogos e telas também respeitam o mudo.
             return
 
         if self._muted and salvar_musica_atual:
@@ -268,29 +282,37 @@ class CaixaSom:
     def atualizar_playlist(self) -> None:
         """Avança a playlist quando a faixa atual termina."""
         if (
+            time.monotonic() >= self._audio_retry_after
+            and
             settings.music_autoplay
             and self._playlist_enabled
             and not self._muted
             and not self._transitioning
             and not self.get_busy_music()
         ):
-            self.tocar_proxima()
+            try:
+                self.tocar_proxima()
+            except Exception:
+                logger.exception("Could not advance playlist")
 
     def garantir_playlist(self) -> None:
         """Retoma a trilha do sistema depois de sair de um app/jogo."""
-        if self._muted or not settings.music_autoplay:
+        if self._muted or not settings.music_autoplay or time.monotonic() < self._audio_retry_after:
             return
         self._playlist_enabled = True
-        if not self.get_busy_music():
-            if self._current_track and (self.musicas / self._current_track).exists():
-                self._play_now(
-                    self._current_track,
-                    volume=settings.music_volume,
-                    loop=0,
-                    fadein_ms=settings.music_fade_ms,
-                )
-            else:
-                self.tocar_proxima()
+        try:
+            if not self.get_busy_music():
+                if self._current_track and (self.musicas / self._current_track).exists():
+                    self._play_now(
+                        self._current_track,
+                        volume=settings.music_volume,
+                        loop=0,
+                        fadein_ms=settings.music_fade_ms,
+                    )
+                else:
+                    self.tocar_proxima()
+        except Exception:
+            logger.exception("Could not resume playlist")
 
     def mutar(self) -> None:
         self._muted = True
@@ -305,7 +327,13 @@ class CaixaSom:
         self._muted = False
         self._playlist_enabled = settings.music_autoplay
         self._save_state()
-        self.garantir_playlist()
+        if settings.music_autoplay:
+            self.garantir_playlist()
+        elif self._current_track and time.monotonic() >= self._audio_retry_after:
+            try:
+                self._play_now(self._current_track, volume=settings.music_volume, loop=0)
+            except Exception:
+                logger.exception("Could not resume music after unmuting")
 
     def set_volume(self, volume: float) -> None:
         settings.music_volume = max(0.0, min(float(volume), 1.0))

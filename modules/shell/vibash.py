@@ -168,7 +168,10 @@ class VibashScreen(Screen):
             )
             self._viber_welcomed = True
         self.focus_command()
-        caixa_som.init()
+        try:
+            caixa_som.init()
+        except Exception:
+            logger.warning("Vibash will continue without audio")
         caixa_som.garantir_playlist()
         self.set_interval(0.5, self._heartbeat)
         logger.info("Vibash screen mounted")
@@ -376,4 +379,4 @@ class VibashApp(App[bool]):
 
 
 def run_vibash(username: str, display_name: str) -> bool:
-    return bool(VibashApp(username, display_name).run(mouse=False))
+    return bool(VibashApp(username, display_name).run())

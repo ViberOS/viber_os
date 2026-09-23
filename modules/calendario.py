@@ -45,7 +45,7 @@ def _calendar_render(ano: int, mes: int, dia_escolhido: int, goto_buffer: str | 
         tabela.add_column(d, justify="center")
     for semana in cal:
         linha = [
-            f"[bold green1][{dia}][/bold green1]" if dia == dia_escolhido else (str(dia) if dia else "")
+            Text(f"[{dia}]", style="bold green1") if dia == dia_escolhido else (str(dia) if dia else "")
             for dia in semana
         ]
         tabela.add_row(*linha)

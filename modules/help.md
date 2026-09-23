@@ -1,4 +1,4 @@
-# ViberOS 1.2.0 — Ajuda rápida
+# ViberOS 1.2.1 — Ajuda rápida
 
 O ViberOS inicia no **menu principal**. Digite o número do aplicativo e pressione `Enter`.
 

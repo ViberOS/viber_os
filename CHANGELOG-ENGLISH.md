@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.2.1] - 2026-09-23
+
+**Stability Patch** — a small bug-fix release following the Textual migration.
+
+### Fixed
+- Mouse wheel and scrollbar interaction in Vibash and the main menu.
+- First-run setup updates age, username, and password steps in a single frame while keeping input focus.
+- Vibe Invaders checks boss projectile collisions after movement, aligns the cannon's visible and effective range, and runs without an audio device.
+- Unmuting resumes music with autoplay disabled; temporary game tracks respect mute and effects avoid repeated audio initialization attempts.
+- The calendar renders the selected date as literal text instead of Rich markup.
+- Invalid settings, credentials, pet saves, and achievement entries no longer interrupt startup.
+
+---
+
 ## [1.2.0] - 2026-08-19
 
 ### Added

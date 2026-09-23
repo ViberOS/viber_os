@@ -1,5 +1,5 @@
-# Dependências diretas do ViberOS 1.2.0
-# Stack oficial de UI do ViberOS 1.2.0: Textual 8.2.8 + Rich 15.0.0.
+# Dependências diretas do ViberOS 1.2.1
+# Stack oficial de UI do ViberOS 1.2.1: Textual 8.2.8 + Rich 15.0.0.
 art==6.5
 numpy==2.4.4
 opencv-python==4.13.0.92

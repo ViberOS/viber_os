@@ -9,7 +9,7 @@ A versão 1.2.0 conclui a migração do runtime principal para Textual sem reesc
 - Estado privado criado pelo ViberOS em classes Textual usa o prefixo `_viber_`.
 - Timers dos easter eggs possuem cleanup centralizado.
 - O modo Rich legado continua disponível apenas por `VIBEROS_LEGACY_SHELL=1`.
-- Mouse tracking fica desativado porque a interface atual é controlada por teclado.
+- Desde a 1.2.1, o runtime principal e o Vibash standalone mantêm o mouse ativo para permitir a barra de rolagem e a roda do mouse.
 
 ## Áudio
 
@@ -37,11 +37,11 @@ A versão 1.2.0 conclui a migração do runtime principal para Textual sem reesc
 
 ## Release
 
-Versão oficial: **1.2.0** — 13/08/2026.
+Versão original da migração: **1.2.0** — 19/08/2026. A versão atual é a **1.2.1**.
 
 ## Validação da release
 
 - `compileall`: OK
-- `pytest`: 37/37 testes passando
+- `unittest discover -s tests`: testes de regressão incluídos no pacote passam; a interface requer as dependências do `requirements.txt` para validação interativa.
 - Smoke test do agendamento de fade com mixer simulado: volume final restaurado corretamente
 - Smoke test de cancelamento de transição antiga: callbacks antigos não alteram a faixa nova

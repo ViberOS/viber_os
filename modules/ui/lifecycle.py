@@ -236,15 +236,17 @@ class UserSetupScreen(Screen):
         self.query_one("#setup-error", Static).update(message)
 
     def _next_step(self, *, step: str, progress: str, prompt: str, placeholder: str, password: bool = False) -> None:
-        self.step = step
         field = self.query_one("#setup-input", Input)
-        field.value = ""
-        field.placeholder = placeholder
-        field.password = password
-        self.query_one("#setup-progress", Static).update(progress)
-        self.query_one("#setup-prompt", Static).update(prompt)
-        self._set_error("")
-        self.call_after_refresh(field.focus)
+        # O mesmo Input permanece focado entre as etapas. Atualizar tudo em
+        # um único frame evita exibir o campo vazio com o rótulo da etapa anterior.
+        with self.app.batch_update():
+            self.step = step
+            field.value = ""
+            field.placeholder = placeholder
+            field.password = password
+            self.query_one("#setup-progress", Static).update(progress)
+            self.query_one("#setup-prompt", Static).update(prompt)
+            self._set_error("")
 
     @on(Input.Submitted, "#setup-input")
     def submit_step(self, event: Input.Submitted) -> None:

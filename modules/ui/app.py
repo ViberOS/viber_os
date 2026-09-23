@@ -162,7 +162,10 @@ class MainMenuScreen(Screen):
             yield Input(id="classic-command", placeholder="Digite um número ou comando...")
 
     def on_mount(self) -> None:
-        caixa_som.init()
+        try:
+            caixa_som.init()
+        except Exception:
+            logger.warning("Menu will continue without audio")
         caixa_som.garantir_playlist()
         self._refresh_menu()
         self.query_one("#classic-command", Input).focus()
@@ -479,4 +482,4 @@ class ViberOSApp(App[bool]):
 
 
 def run_viberos(username: str, display_name: str) -> bool:
-    return bool(ViberOSApp(username, display_name).run(mouse=False))
+    return bool(ViberOSApp(username, display_name).run())

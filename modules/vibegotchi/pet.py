@@ -1,3 +1,6 @@
+import math
+
+
 class Vibegotchi:
     def __init__(self, nome):
         self.nome = nome
@@ -51,10 +54,17 @@ class Vibegotchi:
 
     @classmethod
     def de_dict(cls, dados):
-        pet = cls(dados["nome"])
-        pet.fome = dados["fome"]
-        pet.energia = dados["energia"]
-        pet.humor = dados["humor"]
-        pet.aura = dados["aura"]
-        pet.vezes_alimentado = dados.get("vezes_alimentado", 0)
+        nome = dados["nome"]
+        if not isinstance(nome, str) or not nome.strip():
+            raise ValueError("Nome inválido")
+        pet = cls(nome)
+        for campo in ("fome", "energia", "humor", "aura"):
+            valor = dados[campo]
+            if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+                raise ValueError(f"{campo} inválido")
+            setattr(pet, campo, valor)
+        alimentado = dados.get("vezes_alimentado", 0)
+        if isinstance(alimentado, bool) or not isinstance(alimentado, int):
+            raise ValueError("Contador inválido")
+        pet.vezes_alimentado = max(0, alimentado)
         return pet
