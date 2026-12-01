@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.2.2] - Unreleased
+
+- Back up invalid profile data before offering to create a new profile.
+- Preserve the mute setting and selected track at sign-in.
+- Keep the previous track selection when the next track fails.
+- Fix writing files with `echo >` and `echo >>` in Vibash.
+- Retry missing achievement rewards on the next sign-in.
+- Handle Windows reserved profile directory names and directory setup failures.
+- Show a notice when an unavailable secret is requested.
+
+---
+
 ## [1.2.1] - 2026-09-23
 
 **Stability Patch** — a small bug-fix release following the Textual migration.

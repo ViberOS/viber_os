@@ -34,6 +34,7 @@ class StartupTests(unittest.TestCase):
 
             achievements = types.ModuleType("modules.achievements.main_achievements")
             achievements.desbloquear = MagicMock()
+            achievements.restaurar_recompensas_pendentes = MagicMock()
             menu_module = types.ModuleType("modules.menu")
             menu_module.menu = MagicMock(return_value=True)
             folders = types.ModuleType("modules.gerenciar_pastas")
@@ -52,6 +53,12 @@ class StartupTests(unittest.TestCase):
             with patch.object(module, "USER_DATA_FILE", profile):
                 module.main()
 
+            self.assertEqual(module._nome_pasta_usuario("CON.txt"), "usuario-con.txt")
+            self.assertEqual(module._nome_pasta_usuario("LPT¹"), "usuario-lpt¹")
+            backup, = profile.parent.glob(f"{profile.name}.*.bak")
+            self.assertEqual(json.loads(backup.read_text(encoding="utf-8")), ["perfil inválido"])
+            self.assertIsNone(module._ler_idade({"idade": float("inf")}))
+            self.assertIsNone(module._ler_idade({"idade": True}))
             setup.coletar_dados.assert_called_once()
             setup.checar_senha.assert_called_once_with(True)
             menu_module.menu.assert_called_once_with("teste", "Teste")

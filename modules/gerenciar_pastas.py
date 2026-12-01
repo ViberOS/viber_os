@@ -231,13 +231,13 @@ class GerenciadorPastas:
         else:
             erro(resultado.mensagem)
 
-    def adicionar_arquivo_resultado(self, nome_arquivo: str, texto: str) -> ResultadoFS:
+    def adicionar_arquivo_resultado(self, nome_arquivo: str, texto: str, *, acrescentar: bool = True) -> ResultadoFS:
         arquivo = self._resolver(nome_arquivo)
         if arquivo is None:
             return ResultadoFS(False, "Caminho inválido.")
         try:
             arquivo.parent.mkdir(parents=True, exist_ok=True)
-            with arquivo.open("a", encoding="utf-8") as handle:
+            with arquivo.open("a" if acrescentar else "w", encoding="utf-8") as handle:
                 handle.write(texto)
             return ResultadoFS(True)
         except OSError:

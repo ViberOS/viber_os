@@ -421,7 +421,7 @@ class ViberOSApp(App[bool]):
         if name == "achievements":
             self._push_view(AchievementsScreen())
             return
-        if name in {"rick", "dvd", "hacker", "soldar", "felou"}:
+        if name in {"rick", "dvd", "hacker", "soldar"}:
             from modules.ui.secrets import make_secret_screen
             secret = make_secret_screen(name, *args)
             if secret is not None:

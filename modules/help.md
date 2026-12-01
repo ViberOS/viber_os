@@ -47,7 +47,7 @@ No **Vibash**, pressione `Q` com a linha vazia ou use `menu` para voltar ao menu
 **cat <arquivo>:** Mostra o conteúdo de um arquivo.
 
 **echo <texto>:** Mostra um texto no terminal.
-- Para escrever em arquivo: `echo texto > arquivo.txt`.
+- Para substituir o conteúdo: `echo texto > arquivo.txt`. Para acrescentar uma linha: `echo texto >> arquivo.txt`.
 
 **man <comando>:** Mostra a parte deste manual referente ao comando informado.
 

@@ -1,9 +1,7 @@
 """A música deve se recuperar sem interromper a interface ou o jogo."""
 
 import importlib
-import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -12,16 +10,13 @@ from unittest.mock import MagicMock, patch
 class AudioTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        fake_pygame = types.ModuleType("pygame")
-        fake_pygame.mixer = MagicMock()
-        cls._patcher = patch.dict(sys.modules, {"pygame": fake_pygame})
-        cls._patcher.start()
         cls.module = importlib.import_module("modules.caixa_som")
-        cls.mixer = fake_pygame.mixer
+        cls.mixer = MagicMock()
+        cls._patcher = patch.object(cls.module, "mixer", cls.mixer)
+        cls._patcher.start()
 
     @classmethod
     def tearDownClass(cls):
-        sys.modules.pop("modules.caixa_som", None)
         cls._patcher.stop()
 
     def setUp(self):

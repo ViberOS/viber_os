@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from pygame import mixer
@@ -114,11 +115,10 @@ class CaixaSom:
             logger.exception("Failed to play sound effect: %s", nome_efeito)
 
     def _play_now(self, nome_musica: str, *, volume: float, loop: int, fadein_ms: int = 0) -> None:
-        self.init()
         caminho = Path(self.musicas / nome_musica)
-        if not caminho.exists():
-            logger.warning("Music file not found: %s", caminho)
-            return
+        if not caminho.is_file():
+            raise FileNotFoundError(caminho)
+        self.init()
 
         mixer.music.load(caminho)
         mixer.music.set_volume(max(0.0, min(volume, 1.0)))
@@ -187,7 +187,11 @@ class CaixaSom:
             self._cancel_transition()
             self._play_now(nome, volume=volume, loop=loop, fadein_ms=fade_ms if (salvar_musica_atual or fadein is not None) else 0)
 
-    def _transition(self, nome: str, *, volume: float, loop: int, fade_ms: int) -> None:
+    def _transition(
+        self, nome: str, *, volume: float, loop: int, fade_ms: int,
+        on_success: Callable[[], None] | None = None,
+        on_failure: Callable[[], None] | None = None,
+    ) -> bool | None:
         """Troca de faixa sem usar pygame em threads de fundo.
 
         Com Textual ativo, o volume atual cai em pequenos passos agendados no
@@ -202,21 +206,32 @@ class CaixaSom:
         def still_current() -> bool:
             return transition_id == self._transition_id
 
-        def finish() -> None:
+        def finish() -> bool | None:
             if not still_current():
                 return
             try:
                 self._play_now(nome, volume=volume, loop=loop, fadein_ms=fade_ms)
             except Exception:
                 logger.exception("Music transition failed: %s", nome)
+                if on_failure:
+                    on_failure()
+                try:
+                    if mixer.get_init():
+                        mixer.music.set_volume(volume)
+                except Exception:
+                    logger.exception("Could not restore music volume")
+                return False
+            else:
+                if on_success:
+                    on_success()
+                return True
             finally:
                 if still_current():
                     self._transitioning = False
 
         scheduler = self._scheduler
         if scheduler is None or fade_ms <= 0 or not self.get_busy_music():
-            finish()
-            return
+            return finish()
 
         try:
             start_volume = mixer.music.get_volume()
@@ -263,21 +278,29 @@ class CaixaSom:
             return None
 
         proxima = self._queue.pop(0)
-        self._current_track = proxima
-        self._playlist_enabled = settings.music_autoplay
-        self._save_state()
-        busy = self.get_busy_music()
 
-        if busy:
-            self._transition(
-                proxima,
-                volume=settings.music_volume,
-                loop=0,
-                fade_ms=settings.music_fade_ms,
-            )
-        else:
-            self._play_now(proxima, volume=settings.music_volume, loop=0, fadein_ms=settings.music_fade_ms)
-        return proxima
+        def started() -> None:
+            self._current_track = proxima
+            self._playlist_enabled = settings.music_autoplay
+            try:
+                self._save_state()
+            except OSError:
+                logger.exception("Could not save current music")
+
+        def failed() -> None:
+            # Evita tentar a mesma fila a cada tick se todas as faixas falharem.
+            self._audio_retry_after = max(self._audio_retry_after, time.monotonic() + 2)
+
+        success = self._transition(
+            proxima,
+            volume=settings.music_volume,
+            loop=0,
+            fade_ms=settings.music_fade_ms,
+            on_success=started,
+            on_failure=failed,
+        )
+        # None significa que a troca está agendada, ainda não confirmada.
+        return proxima if success is True else None
 
     def atualizar_playlist(self) -> None:
         """Avança a playlist quando a faixa atual termina."""

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -15,20 +16,32 @@ def load_json(path: Path, default: Any) -> Any:
     try:
         with path.open("r", encoding="utf-8") as handle:
             return json.load(handle)
-    except (json.JSONDecodeError, OSError, TypeError):
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError, TypeError):
         # Não derruba o ViberOS por causa de save/config corrompido.
         return default.copy() if isinstance(default, dict) else list(default) if isinstance(default, list) else default
 
 
 def save_json(path: Path, data: Any, *, indent: int = 4) -> None:
-    """Salva JSON por arquivo temporário + replace para reduzir corrupção."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp: Path | None = None
 
-    with tmp.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=indent, ensure_ascii=False)
-        handle.flush()
-        os.fsync(handle.fileno())
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f"{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp = Path(handle.name)
+            json.dump(data, handle, indent=indent, ensure_ascii=False)
+            handle.flush()
+            os.fsync(handle.fileno())
 
-    tmp.replace(path)
+        tmp.replace(path)
+        tmp = None
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
