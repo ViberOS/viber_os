@@ -11,6 +11,7 @@ from rich.panel import Panel
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
+from textual.containers import Container
 from textual.screen import Screen
 from textual.timer import Timer
 from textual.widgets import RichLog, Static
@@ -451,7 +452,9 @@ class SoldarScreen(SecretScreen):
 
 class ChristmasScreen(SecretScreen):
     CSS = """
-    ChristmasScreen { align: center middle; }
+    ChristmasScreen #christmas-scene {
+        width: 100%; height: 1fr; align: center middle; padding: 0 1;
+    }
     ChristmasScreen #christmas-greeting, ChristmasScreen #christmas-track {
         width: 100%; height: auto; text-align: center;
     }
@@ -460,7 +463,8 @@ class ChristmasScreen(SecretScreen):
 
     def compose(self) -> ComposeResult:
         yield Static("Feliz Natal!", id="christmas-greeting")
-        yield AsciiAnimation("christmas", "tree", compact_height=27)
+        with Container(id="christmas-scene"):
+            yield AsciiAnimation("christmas", "tree")
         note = "Esc para voltar"
         if (caixa_som.musicas / CHRISTMAS_TRACK).is_file():
             note = "Faixa liberada no VibeMusic · Esc para voltar"

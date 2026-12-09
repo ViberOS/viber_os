@@ -9,6 +9,7 @@ from PIL import Image, ImageSequence
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "medias" / "ascii"
+TREE_ROWS = (3, 5, 7, 9, 11, 13, 16, 19, 21, 24, 27, 30, 34, 39, 44, 50, 56)
 
 
 def tree_mask(frame):
@@ -29,15 +30,17 @@ def ascii_frame(image, size, ramp):
     )
 
 
-def convert(source, transform, sizes, ramp):
-    result = {size: [] for size in sizes}
+def convert(source):
     with Image.open(source) as gif:
+        # As células do terminal são aproximadamente duas vezes mais altas que largas.
+        sizes = [(round(2 * rows * gif.width / gif.height), rows) for rows in TREE_ROWS]
+        result = {f"{width}x{height}": [] for width, height in sizes}
         for frame in ImageSequence.Iterator(gif):
-            image = transform(frame)
+            image = tree_mask(frame)
             duration = frame.info.get("duration") or 100
-            for size, dimensions in sizes.items():
-                art = ascii_frame(image, dimensions, ramp)
-                frames = result[size]
+            for width, height in sizes:
+                art = ascii_frame(image, (width, height), " .:*oO#@")
+                frames = result[f"{width}x{height}"]
                 if frames and frames[-1][1] == art:
                     frames[-1][0] += duration
                 else:
@@ -56,10 +59,7 @@ def main():
     parser.add_argument("sources", type=Path, help="Pasta com o GIF da árvore de Natal")
     args = parser.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
-    save("christmas.json", {
-        "tree": convert(args.sources / "Animação Natalina na Neve.gif", tree_mask,
-                        {"normal": (40, 19), "compact": (24, 12)}, " .:*oO#@")
-    })
+    save("christmas.json", {"tree": convert(args.sources / "Animação Natalina na Neve.gif")})
 
 
 if __name__ == "__main__":

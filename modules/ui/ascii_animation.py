@@ -6,6 +6,7 @@ from functools import lru_cache
 from itertools import accumulate
 from time import monotonic
 
+from textual.widget import Widget
 from textual.widgets import Static
 
 from modules.core.paths import MEDIA_DIR
@@ -37,11 +38,17 @@ class AsciiAnimation(Static):
     }
     """
 
-    def __init__(self, asset, state, *, compact_height=24, **kwargs):
+    def __init__(self, asset, state, **kwargs):
         super().__init__(markup=False, **kwargs)
-        self.animations = load_ascii_animations(asset)
+        self.animations = {
+            name: sorted(
+                ((len(frames[0].partition("\n")[0]), frames[0].count("\n") + 1, deadlines, frames)
+                 for deadlines, frames in variants.values()),
+                key=lambda variant: variant[0] * variant[1], reverse=True,
+            )
+            for name, variants in load_ascii_animations(asset).items()
+        }
         self.state = state
-        self.compact_height = compact_height
         self.started = monotonic()
         self._shown_frame = None
 
@@ -58,11 +65,21 @@ class AsciiAnimation(Static):
     def _update_frame(self):
         if not self.display or self.screen is not self.app.screen:
             return
-        compact = self.screen.size.height < self.compact_height or self.screen.size.width < 43
-        deadlines, frames = self.animations[self.state]["compact" if compact else "normal"]
-        elapsed = int((monotonic() - self.started) * 1000)
-        index = bisect_right(deadlines, elapsed % deadlines[-1]) if settings.animations else 0
-        frame = frames[index]
+        parent = self.parent
+        if not isinstance(parent, Widget):
+            return
+        available = parent.content_size
+        variant = next(
+            ((deadlines, frames) for width, height, deadlines, frames in self.animations[self.state]
+             if width <= available.width and height <= available.height),
+            None,
+        )
+        frame = ""
+        if variant is not None:
+            deadlines, frames = variant
+            elapsed = int((monotonic() - self.started) * 1000)
+            index = bisect_right(deadlines, elapsed % deadlines[-1]) if settings.animations else 0
+            frame = frames[index]
         if frame != self._shown_frame:
             self._shown_frame = frame
             self.update(frame)

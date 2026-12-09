@@ -202,7 +202,9 @@ def test_pet_loads_actual_gifs_and_preserves_the_loop_duration():
         assert len(frames) == 30
         assert frames[0].mode == "RGB" and frames[0].size == (512, 288)
         assert frames[0].tobytes() != frames[-1].tobytes()
-    assert load_ascii_animations("christmas")["tree"]["normal"][0][-1] == 2560
+    tree = load_ascii_animations("christmas")["tree"]
+    assert "113x56" in tree
+    assert all(deadlines[-1] == 2560 for deadlines, _ in tree.values())
 
 
 def test_removed_music_cannot_be_restored_as_selected(tmp_path, monkeypatch):
@@ -299,8 +301,21 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             app.screen.query_one("#command", Input).value = "Christmas"
             await pilot.press("enter")
             await pilot.pause(0.3)
-            assert app.screen.query_one(AsciiAnimation).state == "tree"
+            tree = app.screen.query_one(AsciiAnimation)
+            assert tree.state == "tree"
+            small = tree.render().plain.splitlines()
+            assert 7 <= len(small) <= tree.parent.content_size.height
+            assert max(map(len, small)) <= tree.parent.content_size.width
             assert app.screen.query_one("#dynamic-island")
+            await pilot.resize_terminal(120, 45)
+            await pilot.pause(0.25)
+            large = tree.render().plain.splitlines()
+            assert 39 <= len(large) <= tree.parent.content_size.height
+            assert max(map(len, large)) >= 79
+            assert app.screen.query_one("#christmas-track").region.bottom <= 45
+            await pilot.resize_terminal(42, 16)
+            await pilot.pause(0.2)
+            assert len(tree.render().plain.splitlines()) < len(large)
             await pilot.press("escape")
             await pilot.pause(0.15)
             await pilot.press("escape")
