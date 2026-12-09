@@ -134,7 +134,7 @@ def main() -> None:
         raise
     finally:
         # O desligamento normal já acontece dentro do App Textual. Este fallback
-        # cobre interrupções, modo legado e encerramentos antes de abrir o menu.
+        # cobre interrupções e encerramentos antes de abrir o menu.
         if not shutdown_animated:
             desligamento()
 

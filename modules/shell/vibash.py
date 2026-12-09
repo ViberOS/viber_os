@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
 from typing import Any
 
 from rich.align import Align
@@ -17,8 +16,10 @@ from textual.widgets import Input, RichLog, Static
 
 from modules.caixa_som import caixa_som
 from modules.core.logger import logger
-from modules.core.settings import VERSION
+from modules.core.settings import VERSION, settings
 from modules.ui.branding import viberos_logo
+from modules.ui.dynamic_island import DynamicIsland
+from modules.ui.themes import THEMES, valid_theme
 from modules.gerenciar_pastas import gerenciador_pastas
 from modules.shell.commands import CommandProcessor, CommandResult
 
@@ -102,8 +103,8 @@ class VibashScreen(Screen):
 
     CSS = """
     VibashScreen {
-        background: #000000;
-        color: #00ff66;
+        background: $background;
+        color: $primary;
         layout: vertical;
     }
 
@@ -115,10 +116,10 @@ class VibashScreen(Screen):
     #terminal {
         height: 1fr;
         margin: 0 1;
-        border: round #008f45;
-        background: #000000;
-        scrollbar-color: #00aa55;
-        scrollbar-background: #001a0d;
+        border: round $primary;
+        background: $background;
+        scrollbar-color: $primary;
+        scrollbar-background: $surface;
     }
 
     #prompt-row {
@@ -130,15 +131,18 @@ class VibashScreen(Screen):
     #prompt {
         width: auto;
         min-width: 20;
+        max-width: 55%;
+        height: 1;
+        text-wrap: nowrap;
         padding: 0 1;
-        color: #00ff66;
+        color: $primary;
     }
 
     #command {
         width: 1fr;
         border: none;
-        background: #001008;
-        color: #d8ffe7;
+        background: $surface;
+        color: $text;
     }
 
     #command:focus { border: none; }
@@ -156,7 +160,7 @@ class VibashScreen(Screen):
         yield Static(id="status")
         yield RichLog(id="terminal", markup=True, highlight=False, wrap=True)
         with Horizontal(id="prompt-row"):
-            yield Static(id="prompt")
+            yield Static(id="prompt", markup=False)
             yield ShellInput(self.processor.PUBLIC_COMMANDS, id="command", placeholder="Digite um comando...")
 
     def on_mount(self) -> None:
@@ -173,11 +177,13 @@ class VibashScreen(Screen):
         except Exception:
             logger.warning("Vibash will continue without audio")
         caixa_som.garantir_playlist()
-        self.set_interval(0.5, self._heartbeat)
+        self._status_timer = self.set_interval(0.5, self._heartbeat)
         logger.info("Vibash screen mounted")
 
     def on_screen_resume(self) -> None:
         """Restaura contexto e foco sempre que o Vibash volta ao topo da pilha."""
+        if hasattr(self, "_status_timer"):
+            self._status_timer.resume()
         try:
             caixa_som.garantir_playlist()
         except Exception:
@@ -185,6 +191,10 @@ class VibashScreen(Screen):
         self._update_status()
         self._update_prompt()
         self.call_after_refresh(self.focus_command)
+
+    def on_screen_suspend(self) -> None:
+        if hasattr(self, "_status_timer"):
+            self._status_timer.pause()
 
     def focus_command(self) -> None:
         self.query_one("#command", ShellInput).focus()
@@ -194,14 +204,21 @@ class VibashScreen(Screen):
         self._update_prompt()
 
     def _update_status(self) -> None:
-        current = Path(caixa_som.get_musica_atual()).stem
-        top = Text(
-            f"Vibash  |  Q: Menu  |  User: {self.display_name}  |  Music: {current}  |  Date: {date.today()}  |  Version: {VERSION}",
-            style="green",
-            justify="center",
-        )
-        logo = Text(viberos_logo(), style="bold green", justify="center")
-        self.query_one("#status", Static).update(Panel(Group(top, Align.center(logo)), border_style="green"))
+        accent = self.app.current_theme.primary
+        if self.size.width < 75 or self.size.height < 25:
+            header = Text(f"Vibash · {self.display_name} · Esc volta", justify="center", style=accent)
+        else:
+            top = Text(
+                f"Vibash · {self.display_name} · {date.today()} · v{VERSION} · Esc volta",
+                style=accent, justify="center",
+            )
+            logo = Text(viberos_logo(), style=f"bold {accent}", justify="center")
+            header = Panel(Group(top, Align.center(logo)), border_style=accent)
+        self.query_one("#status", Static).update(header)
+
+    def on_resize(self) -> None:
+        if self.is_mounted:
+            self._update_status()
 
     def _update_prompt(self) -> None:
         if self.pending_delete:
@@ -310,9 +327,23 @@ class VibashApp(App[bool]):
         self.display_name = display_name
         self._viber_shell = VibashScreen(username, display_name)
         self._viber_shutdown_requested = False
+        self.island = DynamicIsland()
+        for _, theme in THEMES:
+            self.register_theme(theme)
+        self.theme = valid_theme(settings.theme)
 
     def on_mount(self) -> None:
+        caixa_som.set_scheduler(lambda delay, callback: self.set_timer(delay, callback))
+        self.set_interval(0.5, caixa_som.atualizar_playlist)
+        self.set_interval(0.15, self._refresh_island)
         self.push_screen(self._viber_shell)
+
+    async def _refresh_island(self) -> None:
+        if self.screen.is_mounted:
+            await self.island.refresh(self.screen)
+
+    def on_unmount(self) -> None:
+        caixa_som.clear_scheduler()
 
     def _push_view(self, screen: Screen) -> None:
         self.push_screen(screen, callback=self._after_view_closed)
@@ -344,7 +375,11 @@ class VibashApp(App[bool]):
             self._push_view(factory())
             return
 
-        if name in {"rick", "dvd", "hacker", "soldar", "felou"}:
+        if name == "settings":
+            from modules.ui.settings_screen import SettingsScreen
+            self._push_view(SettingsScreen())
+            return
+        if name in {"rick", "dvd", "hacker", "soldar", "felou", "christmas"}:
             from modules.ui.secrets import make_secret_screen
             secret = make_secret_screen(name, *args)
             if secret is not None:

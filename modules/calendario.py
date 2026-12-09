@@ -3,7 +3,6 @@ from __future__ import annotations
 import calendar
 from datetime import datetime
 
-from art import text2art
 from rich import box
 from rich.align import Align
 from rich.console import Group
@@ -38,31 +37,34 @@ def verificar_dia_valido(dia: int, ano: int, mes: int) -> bool:
     return ano >= 1 and 1 <= dia <= ultimo_dia
 
 
-def _calendar_render(ano: int, mes: int, dia_escolhido: int, goto_buffer: str | None, erro_msg: str) -> Align:
+def _calendar_render(ano: int, mes: int, dia_escolhido: int, goto_buffer: str | None,
+                     erro_msg: str, accent: str = "green", compact: bool = False) -> Align:
     cal = calendar.monthcalendar(ano, mes)
-    tabela = Table(title=f"[bold green3]{MESES[mes - 1].upper()} / {ano}[/bold green3]", show_lines=True, header_style="bold green3")
-    for d in ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]:
+    title = Text(f"{MESES[mes - 1].capitalize()} / {ano}", style=f"bold {accent}")
+    tabela = Table(title=title, box=None if compact else box.SIMPLE, padding=(0, 0),
+                   header_style=f"bold {accent}")
+    for d in (" Seg ", " Ter ", " Qua ", " Qui ", " Sex ", " Sáb ", " Dom "):
         tabela.add_column(d, justify="center")
     for semana in cal:
         linha = [
-            Text(f"[{dia}]", style="bold green1") if dia == dia_escolhido else (str(dia) if dia else "")
+            Text(f"[{dia}]", style=f"bold {accent}") if dia == dia_escolhido else (str(dia) if dia else "")
             for dia in semana
         ]
         tabela.add_row(*linha)
 
-    titulo = Panel(Align.center(text2art("CALENDARIO")), style="green", box=box.DOUBLE)
     if goto_buffer is None:
-        footer = Text("←→ / A,D: Mês | G: Ir para DD/MM/AAAA | Q/Esc: Voltar", style="dim green", justify="center")
+        footer = Text("← → Mês · G Data · Esc Volta", style="dim", justify="center")
     else:
         footer = Text()
-        footer.append("Ir para data: ", style="green")
-        footer.append(goto_buffer + "█", style="bold white")
-        footer.append("   Enter confirma | Esc cancela", style="dim green")
+        footer.append("Ir para data: ", style=accent)
+        footer.append(goto_buffer + "█", style="bold")
+        footer.append("   Enter confirma · Esc cancela", style="dim")
         footer.justify = "center"
     if erro_msg:
         footer.append("\n" + erro_msg, style="bold red")
 
-    return Align.center(Panel(Group(titulo, tabela, footer), border_style="green"), vertical="middle")
+    return Align.center(Panel(Group(Align.center(tabela), footer), border_style=accent,
+                              title="Calendário"), vertical="middle")
 
 
 class CalendarWidget(Widget):
@@ -139,7 +141,8 @@ class CalendarWidget(Widget):
         self.refresh()
 
     def render(self) -> RenderResult:
-        return _calendar_render(self.ano, self.mes, self.dia, self.goto_buffer, self.erro_msg)
+        return _calendar_render(self.ano, self.mes, self.dia, self.goto_buffer,
+                                self.erro_msg, self.app.current_theme.primary, compact=self.size.height < 16)
 
 
 class CalendarApp(App[None]):

@@ -6,8 +6,8 @@ import math
 from modules.core.paths import SETTINGS_FILE
 from modules.core.storage import load_json, save_json
 
-VERSION = "1.2.2"
-KERNEL_VERSION = "Viberlinux 1.2.2"
+VERSION = "1.3.0"
+KERNEL_VERSION = f"Viberlinux {VERSION}"
 
 
 @dataclass(slots=True)
@@ -20,6 +20,7 @@ class SystemSettings:
     music_shuffle: bool = True
     music_fade_ms: int = 1600
     show_changelog_after_update: bool = True
+    animations: bool = True
 
     @classmethod
     def load(cls) -> "SystemSettings":
@@ -41,7 +42,7 @@ class SystemSettings:
             settings.music_fade_ms = max(0, min(int(settings.music_fade_ms), 10_000))
         except (TypeError, ValueError, OverflowError):
             settings.music_fade_ms = defaults.music_fade_ms
-        for key in ("music_autoplay", "music_shuffle", "show_changelog_after_update"):
+        for key in ("music_autoplay", "music_shuffle", "show_changelog_after_update", "animations"):
             if not isinstance(getattr(settings, key), bool):
                 setattr(settings, key, getattr(defaults, key))
         for key in ("theme", "language"):

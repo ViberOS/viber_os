@@ -6,6 +6,21 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ---
 
+## [1.3.0] - Não publicada
+
+### Adicionado
+
+- Dynamic Island em todas as telas do runtime, com faixa real, estado do áudio e fila de conquistas. Conquistas raras têm animação ASCII.
+- Cinco temas selecionáveis em tempo real, controle de animações e preferência de gênero no perfil.
+- Sete estados animados do VibeGotchi, derivados dos GIFs e pré-convertidos para ASCII, e duas conquistas de cuidado.
+- Duas faixas permanentes e um segredo recorrente de dezembro com árvore animada e faixa exclusiva do mês.
+
+### Alterado
+
+- VibeGotchi usa saciedade, energia e humor para doença e recuperação. O histórico de Transcendência e os dados válidos de saves anteriores são preservados.
+- VibeMusic usa uma lista rolável. Menu, Vibash, calendário e menu de Vibe Invaders têm apresentações compactas.
+- O menu principal inicia diretamente no Textual. A seleção de faixas só é salva após a reprodução começar.
+
 ## [1.2.2] - Não publicada
 
 - Preserva uma cópia do perfil inválido antes de oferecer novo cadastro.

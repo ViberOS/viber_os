@@ -18,6 +18,7 @@ from textual.widgets import RichLog, Static
 from modules.caixa_som import caixa_som
 from modules.core.logger import logger
 from modules.core.navigation import close_current_view
+from modules.ui.ascii_animation import AsciiAnimation
 
 
 class SecretScreen(Screen[None]):
@@ -447,7 +448,33 @@ class SoldarScreen(SecretScreen):
         super().on_unmount()
         logger.info("Textual secret stopped: soldar")
 
+class ChristmasScreen(SecretScreen):
+    CSS = """
+    ChristmasScreen { align: center middle; }
+    ChristmasScreen #christmas-greeting, ChristmasScreen #christmas-track {
+        width: 100%; height: auto; text-align: center;
+    }
+    ChristmasScreen #christmas-greeting { color: $primary; text-style: bold; }
+    """
+
+    def compose(self) -> ComposeResult:
+        yield Static("Feliz Natal!", id="christmas-greeting")
+        yield AsciiAnimation("christmas", "tree", compact_height=27)
+        yield Static("Faixa liberada no VibeMusic · Esc para voltar", id="christmas-track")
+
+    def on_mount(self) -> None:
+        from modules.achievements.main_achievements import desbloquear
+        desbloquear("sys_segredo")
+        self._track_timer(self.set_interval(1, self._check_season))
+
+    def _check_season(self) -> None:
+        from modules.christmas import christmas_in_season
+        if not christmas_in_season():
+            self.action_close_secret()
+
+
 SECRET_SCREEN_FACTORIES = {
+    "christmas": ChristmasScreen,
     "rick": lambda *args: RickAsciiScreen(),
     "dvd": lambda *args: DVDScreen(),
     "hacker": lambda *args: MatrixScreen(float(args[0]) if args else 10.0),
@@ -456,5 +483,9 @@ SECRET_SCREEN_FACTORIES = {
 
 
 def make_secret_screen(name: str, *args: Any) -> Screen | None:
+    if name == "christmas":
+        from modules.christmas import christmas_music_available
+        if not christmas_music_available():
+            return None
     factory = SECRET_SCREEN_FACTORIES.get(name)
     return factory(*args) if factory else None

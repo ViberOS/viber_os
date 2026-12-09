@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.3.0] - Unreleased
+
+### Added
+
+- A Dynamic Island throughout the Textual runtime shows actual playback and queued achievement notifications with rare ASCII effects.
+- Five live themes, an animation setting, and a local gender preference.
+- Seven VibeGotchi animations converted from GIF to ASCII and two pet-care achievements.
+- Two permanent tracks and a recurring December secret with an animated tree and a seasonal track.
+
+### Changed
+
+- Fullness, energy, and mood govern VibeGotchi illness and recovery. Existing saves and the retired Transcendence achievement remain accessible.
+- VibeMusic uses a scrollable list. The main menu, Vibash, Calendar, and Vibe Invaders menu fit smaller terminals.
+- The main menu opens directly in Textual. Track selection is saved once playback begins.
+
 ## [1.2.2] - Unreleased
 
 - Back up invalid profile data before offering to create a new profile.

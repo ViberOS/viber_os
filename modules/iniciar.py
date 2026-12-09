@@ -3,6 +3,7 @@ from __future__ import annotations
 from modules.caixa_som import caixa_som
 from modules.core.logger import logger
 from modules.core.paths import USER_DATA_FILE
+from modules.core.profile import normalize_gender
 from modules.core.security import hash_password, verify_password
 from modules.core.storage import load_json, save_json
 
@@ -68,6 +69,7 @@ def coletar_dados() -> bool:
         {
             "idade": idade,
             "nome": nome,
+            "gender": normalize_gender(profile.get("gender")),
             "password_salt": salt,
             "password_hash": password_hash,
         },

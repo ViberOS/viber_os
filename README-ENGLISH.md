@@ -6,29 +6,14 @@ ViberOS combines a modern **Textual** TUI, Rich renderables, a Bash-inspired she
 
 ---
 
-## ✅ Current version: 1.2.1 — Stability Patch
+## ViberOS 1.3.0 — Christmas Update
 
-Released on **2026-09-23**, version 1.2.1 restores Vibash scrolling, smooths transitions between first-run setup steps, and fixes audio, Vibe Invaders, calendar, and saved-data issues. See the [changelog](CHANGELOG-ENGLISH.md) for details.
+- The main menu, Vibash, and integrated applications share one Textual runtime. The Dynamic Island displays playback and queues achievement notifications.
+- Use `settings` or menu shortcut `9` to change the theme, edit your gender preference, or control animations.
+- VibeGotchi has seven ASCII animations, three care attributes, and a medicine action.
+- VibeMusic adds two permanent tracks and one tied to December’s secret event.
 
-Version 1.2.0, released on 2026-08-19, introduced the major Textual migration.
-
-### 1.2.0 highlights
-
-- Main runtime migrated to **Textual**
-- Textual boot, user setup, login, welcome flow, and shutdown
-- Classic ViberOS menu visually preserved inside Textual
-- New **Vibash** terminal inspired by Bash
-- Pressing `Q` on an empty Vibash command line returns to the main menu
-- Calendar, Music Library, Achievements, Vibegotchi, and Vibe Invaders integrated into the same Textual runtime
-- Automatic playlist with shuffle, fade-out/fade-in, and playback recovery after apps with their own soundtrack
-- Command history and basic autocomplete in Vibash
-- Safer isolated virtual filesystem
-- Resilient JSON saves/settings with atomic writes
-- PBKDF2-SHA256 password storage with automatic migration of legacy plaintext profiles
-- Rotating system logs
-- User-local date and time in the main menu, including the UTC offset detected by the system
-- Screen lifecycle reviewed for the current Textual runtime: apps and secrets close through `Screen.dismiss()` and return focus to the menu/Vibash without nested runtimes
-- 5 New Musics and authorial
+See the [changelog](CHANGELOG-ENGLISH.md) for release details.
 
 ---
 
@@ -49,10 +34,11 @@ Classic ViberOS Menu
     ├─ Achievements
     ├─ Vibash
     ├─ Help
-    └─ Shutdown
+    ├─ Shutdown
+    └─ Settings
 ```
 
-On first run, ViberOS asks for **age, username, and password** through a Textual setup wizard. Password input is masked and only a derived password hash is stored locally.
+On first run, ViberOS asks for **age, username, gender preference, and password** through a Textual setup wizard. Password input is masked and only a derived password hash is stored locally.
 
 ---
 
@@ -130,6 +116,16 @@ Vibe Invaders uses Textual for runtime events/timers while preserving Rich rende
 
 ---
 
+## VibeGotchi
+
+Fullness, energy, and mood range from 0 to 100. The pet gets sick when all three reach zero. Restore each attribute above zero, then choose **Medicar** to help it recover. Attributes decay while the pet screen is open.
+
+Existing saves keep the pet’s name, care attributes, and feeding count. The first write in the new format keeps a backup at `save.json.1.2.bak`. Players who earned the retired Transcendence achievement keep it in their history. Gender preference changes the perfect-care achievement’s title.
+
+Vibe Invaders uses a 44-column, 24-row playfield, with additional room for the Dynamic Island.
+
+---
+
 ## 🎵 Music
 
 ViberOS includes its own music library and an automatic playback system.
@@ -142,6 +138,8 @@ The playlist can:
 - use fade-out/fade-in transitions scheduled by the Textual event loop in the main runtime;
 - pause while an application owns the soundtrack;
 - resume system playback after returning.
+
+The library includes **Estacao de Sinais** and **Linha do Horizonte**. See the [audio credits](medias/sons/CREDITS.md) for authorship and licensing.
 
 Most of the current soundtrack was created specifically for the project. The temporary main track `ViberOS.mp3` is still planned to be replaced by a fully original composition.
 
@@ -159,7 +157,7 @@ Some secrets are meant to be discovered. 👀
 
 ## 🏆 Achievements
 
-Achievements are connected to ViberOS usage, Vibe Invaders, Vibegotchi, Calendar, and hidden system experiences.
+The Dynamic Island displays the title, description, and rarity of each newly unlocked achievement. Rare achievements have an ASCII animation that can be disabled in settings.
 
 ---
 
@@ -203,12 +201,13 @@ python main.py
 Run tests:
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
-Regression tests cover saved data, audio, and game collisions. To check navigation, scrolling, and visual transitions, run `python main.py` in a terminal with the project dependencies installed.
+Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. The ASCII frames ship as data. To regenerate them from the original GIFs, install Pillow and run `python scripts/convert_gif_animations.py <GIF-directory>`.
 
-The current UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich is intentionally kept as a rendering layer inside Textual widgets where it simplifies the code; it is not a competing second runtime.
+The current UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich renders content inside Textual widgets.
 
 For quick boss testing:
 

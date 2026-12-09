@@ -76,7 +76,7 @@ class CommandProcessor:
         aliases = {
             "1": "calendar", "2": "music", "3": "vibegotchi",
             "4": "vibe_invaders", "5": "achievements", "6": "menu",
-            "7": "help", "8": "shutdown", "conquistas": "achievements",
+            "7": "help", "8": "shutdown", "9": "settings", "conquistas": "achievements",
             "whoiam": "whoami",  # typo histórico mantido como alias
             "cd..": "cd",
         }
@@ -190,7 +190,7 @@ class CommandProcessor:
             return self._music(rest)
 
         if command == "settings":
-            return self._settings(rest)
+            return self._settings(rest) if rest else CommandResult(launch="settings")
 
         if command == "changelog":
             path = ROOT_DIR / "CHANGELOG.md"
@@ -210,6 +210,16 @@ class CommandProcessor:
             return CommandResult([self._warning("Viber está dormindo, por enquanto.")])
 
         # Comandos secretos continuam funcionando, mas não entram no autocomplete.
+        if command == "christmas" and not rest:
+            from modules.christmas import unlock_christmas
+            try:
+                unlocked = unlock_christmas()
+            except OSError:
+                logger.exception("Could not save Christmas discovery")
+                return CommandResult([self._error("Não foi possível guardar a descoberta.")])
+            if unlocked:
+                caixa_som.atualizar_disponibilidade_sazonal()
+                return CommandResult(launch="christmas", redraw=True)
         if command == "rick":
             return CommandResult(launch="rick", redraw=True)
         if command == "felou":
@@ -285,7 +295,7 @@ class CommandProcessor:
         return CommandResult([self._error("Use: music [next|mute|unmute|status]")])
 
     def _settings(self, rest: list[str]) -> CommandResult:
-        if not rest:
+        if rest == ["status"]:
             text = Text()
             text.append("Configurações globais\n\n", style="bold green")
             text.append(f"volume: {settings.music_volume:.2f}\n")
@@ -296,7 +306,7 @@ class CommandProcessor:
             text.append(f"language: {settings.language}\n")
             return CommandResult([text])
         if len(rest) != 2:
-            return CommandResult([self._error("Use: settings <volume|fade|shuffle|autoplay> <valor>")])
+            return CommandResult([self._error("Use: settings [status] ou settings <volume|fade|shuffle|autoplay> <valor>")])
 
         key, value = rest[0].lower(), rest[1].lower()
         try:

@@ -6,29 +6,14 @@ O ViberOS combina uma interface TUI moderna construída com **Textual**, renderi
 
 ---
 
-## ✅ Versão atual: 1.2.1 — Patch de Estabilidade
+## ViberOS 1.3.0 — Christmas Update
 
-Lançada em **23/09/2026**, a 1.2.1 corrige a rolagem no Vibash, suaviza a troca de etapas no primeiro acesso e resolve falhas no áudio, no Vibe Invaders, no calendário e em dados salvos. Veja os detalhes no [changelog](CHANGELOG.md).
+- Menu principal, Vibash e aplicativos continuam no mesmo runtime Textual. A Dynamic Island acompanha a reprodução e mostra conquistas em fila.
+- Abra `settings` ou escolha `9` para trocar o tema, editar a preferência de gênero e controlar as animações. Viber Classic, Midnight, Cyberpunk, Terminal Retro e Crimson ficam disponíveis durante todo o ano.
+- O VibeGotchi tem sete animações ASCII, três indicadores de cuidado e recuperação com remédio.
+- VibeMusic ganhou duas faixas permanentes e uma faixa associada ao segredo de dezembro.
 
-A versão 1.2.0, lançada em 19/08/2026, trouxe a migração estrutural para Textual.
-
-### Destaques da 1.2.0
-
-- Runtime principal migrado para **Textual**
-- Boot, criação de usuário, login, boas-vindas e desligamento em Textual
-- Menu clássico preservado visualmente, agora dentro do Textual
-- Novo terminal **Vibash**, inspirado em Bash
-- `Q` com a linha vazia retorna do Vibash para o menu principal
-- Calendário, Biblioteca, Conquistas, Vibegotchi e Vibe Invaders integrados ao mesmo runtime Textual
-- Playlist automática com shuffle, fade-out/fade-in e retomada depois de apps com trilha própria
-- Histórico de comandos e autocomplete básico no Vibash
-- Sistema de arquivos virtual mais isolado e seguro
-- Saves/configurações JSON com leitura tolerante e escrita atômica
-- Senhas armazenadas com PBKDF2-SHA256; usuários antigos são migrados automaticamente no login
-- Logs rotativos do sistema
-- Data e hora local do usuário no menu principal, incluindo o offset UTC detectado pelo sistema
-- Lifecycle das telas revisado para o Textual atual: apps e segredos fecham por `Screen.dismiss()` e devolvem foco ao menu/Vibash sem iniciar runtimes aninhados
-- 5 Músicas novas e autorais.
+Veja o [changelog](CHANGELOG.md) para os detalhes da versão.
 
 ---
 
@@ -49,10 +34,11 @@ Menu clássico do ViberOS
     ├─ Conquistas
     ├─ Vibash
     ├─ Ajuda
-    └─ Desligar
+    ├─ Desligar
+    └─ Configurações
 ```
 
-No primeiro acesso, o ViberOS solicita **idade, nome de usuário e senha** através de um wizard Textual. A senha é mascarada durante a digitação e armazenada localmente apenas em formato derivado por hash.
+No primeiro acesso, o ViberOS solicita **idade, nome de usuário, preferência de gênero e senha** através de um wizard Textual. A senha é mascarada durante a digitação e armazenada localmente apenas em formato derivado por hash.
 
 ---
 
@@ -100,6 +86,7 @@ O Vibash possui histórico com `↑` / `↓`, autocomplete básico com `Tab` e r
 | `vibe_invaders` | Arcade retrô com modos RETRO / VIBE e boss final |
 | `achievements` | Central de conquistas |
 | `vibash` | Shell inspirado em Bash |
+| `settings` | Temas, perfil e animações |
 
 Os aplicativos principais compartilham o mesmo `ViberOSApp`, evitando iniciar múltiplos loops Textual e preservando corretamente foco, navegação e retorno ao menu.
 
@@ -110,7 +97,7 @@ Os aplicativos principais compartilham o mesmo `ViberOSApp`, evitando iniciar m�
 | Calendário | `←/→` ou `A/D` muda o mês, `G` vai para uma data, `Q/Esc` volta |
 | Biblioteca | `↑/↓` navega, `Enter` toca, `N` próxima, `M` mudo, `Q/Esc` volta |
 | Vibegotchi | `↑/↓` navega, `Enter` confirma, `Q/Esc` volta; na criação `Esc` cancela |
-| Vibe Invaders | `A/←` e `D/→` movem, `Espaço` atira; `Q/Esc` volta pelo menu do jogo |
+| Vibe Invaders | `A/←` e `D/→` movem, `Espaço` atira, `Q/Esc` volta |
 | Conquistas | `Q/Esc` volta |
 | Vibash | `↑/↓` histórico, `Tab` autocomplete, `Ctrl+L` limpa, `Q` vazio ou `Esc` volta |
 
@@ -132,6 +119,16 @@ O Vibe Invaders usa Textual como runtime de eventos/timers enquanto preserva ren
 
 ---
 
+## VibeGotchi
+
+Saciedade, energia e humor vão de 0 a 100. O pet adoece quando os três indicadores chegam a zero. Para recuperá-lo, cuide dele até que todos estejam acima de zero e use **Medicar**. O desgaste ocorre durante a tela do pet, sem cobrança retroativa por tempo fora do jogo.
+
+Saves antigos preservam nome, indicadores e contador de alimentação. Na primeira gravação no formato novo, o ViberOS guarda uma cópia em `save.json.1.2.bak`. A conquista histórica Transcendência continua visível para os perfis que já a obtiveram. A preferência de gênero altera apenas o título exibido para a conquista de cuidado perfeito.
+
+O campo de jogo de Vibe Invaders ocupa 44 colunas e 24 linhas, com espaço adicional para a Dynamic Island.
+
+---
+
 ## 🎵 Música
 
 O ViberOS possui uma biblioteca própria de músicas e um sistema de reprodução automática.
@@ -144,6 +141,8 @@ A playlist pode:
 - aplicar fade-out/fade-in nas transições usando o event loop do Textual no runtime principal;
 - pausar quando um app assume sua própria trilha;
 - retomar a playlist do sistema ao retornar.
+
+As faixas permanentes **Estacao de Sinais** e **Linha do Horizonte** estão na biblioteca. Consulte os [créditos de áudio](medias/sons/CREDITS.md) para autoria e licenças.
 
 A maior parte da trilha atual foi criada especificamente para o projeto. A faixa principal temporária `ViberOS.mp3` ainda será substituída no futuro por uma composição autoral própria.
 
@@ -161,7 +160,7 @@ Alguns segredos precisam ser descobertos. 👀
 
 ## 🏆 Conquistas
 
-O sistema possui conquistas ligadas ao uso do ViberOS, Vibe Invaders, Vibegotchi, Calendário e segredos do sistema.
+O sistema possui conquistas ligadas ao uso do ViberOS, Vibe Invaders, VibeGotchi, Calendário e segredos do sistema. Quando uma conquista é desbloqueada, a Dynamic Island mostra título, descrição e raridade. As raras têm uma animação ASCII que pode ser desativada nas configurações.
 
 ---
 
@@ -205,12 +204,13 @@ python main.py
 Para testes:
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
-Os testes de regressão cobrem dados persistidos, áudio e colisões do jogo. Para verificar a navegação, a barra de rolagem e as transições visuais, execute `python main.py` em um terminal com as dependências instaladas.
+Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. Os arquivos ASCII já vêm prontos. Para regenerá-los a partir dos GIFs originais, instale Pillow e execute `python scripts/convert_gif_animations.py <pasta-dos-GIFs>`.
 
-A camada de interface atual usa **Textual 8.2.8 + Rich 15.0.0**. O Rich continua sendo usado intencionalmente como renderização dentro de widgets Textual onde isso simplifica o código; ele não é um segundo runtime concorrente.
+A camada de interface atual usa **Textual 8.2.8 + Rich 15.0.0**. O Rich renderiza conteúdo dentro dos widgets Textual.
 
 Para chegar rapidamente ao boss durante testes:
 

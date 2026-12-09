@@ -1,4 +1,4 @@
-# ViberOS 1.2.1 — Ajuda rápida
+# ViberOS 1.3.0 — Ajuda rápida
 
 O ViberOS inicia no **menu principal**. Digite o número do aplicativo e pressione `Enter`.
 
@@ -10,6 +10,7 @@ O ViberOS inicia no **menu principal**. Digite o número do aplicativo e pressio
 - `6` — Vibash
 - `7` — Ajuda
 - `8` — Desligar
+- `9` — Configurações
 
 No **Vibash**, pressione `Q` com a linha vazia ou use `menu` para voltar ao menu principal.
 
@@ -67,7 +68,8 @@ No **Vibash**, pressione `Q` com a linha vazia ou use `menu` para voltar ao menu
 
 **achievements:** Abre a Central de Conquistas.
 
-**settings:** Mostra as configurações globais atuais.
+**settings:** Abre o seletor de temas, as preferências de perfil e o controle de animações.
+- `settings status` — mostra as configurações globais atuais.
 - `settings volume 0.5` — volume entre `0` e `1`.
 - `settings fade 1600` — duração da transição em milissegundos.
 - `settings shuffle on|off` — ativa/desativa embaralhamento.

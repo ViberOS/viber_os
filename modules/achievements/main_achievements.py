@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from collections import deque
 from pathlib import Path
 
-from art import text2art
 from rich import box
 from rich.align import Align
 from rich.console import Group
@@ -17,6 +17,7 @@ from textual.widget import Widget
 
 from modules.core.logger import logger
 from modules.core.navigation import close_current_view
+from modules.core.profile import profile_gender
 from modules.core.storage import load_json, save_json
 
 _MUSICAS_DIR = Path(__file__).parents[2] / "medias" / "sons" / "musicas"
@@ -32,9 +33,35 @@ CONQUISTAS = [
     ("vi_boss_derrotado", "Vibe Hero", "Derrote o Vibe Destroyer na dificuldade Vibe (Difícil)", "happy_vibe.mp3"),
     ("vg_nomeado", ":O", "Dê um nome pro seu Vibegotchi", None),
     ("vg_cuidado", "Amigo do Gochinho", "Alimente o seu Vibegotchi 3 vezes", None),
-    ("vg_aura", "Transcendência", "Faça seu Vibegotchi atingir a aura máxima", None),
+    ("pet_sick", "Irresponsável", "Deixou o VibeGotchi adoecer", None),
+    ("pet_perfect_care", "Tutor do Ano", "Deixe os três indicadores de cuidado no máximo", None),
     ("cal_primeira_vez", "Que dia é hoje?", "Acesse o calendário pela primeira vez", None),
 ]
+_RETIRED = ("vg_aura", "Transcendência", "Conquista histórica do VibeGotchi", None)
+_RARE = {"vi_boss_derrotado", "sys_segredo", "pet_perfect_care"}
+_recent_unlocks: deque[str] = deque()
+
+
+def achievement_title(achievement_id: str, default: str) -> str:
+    if achievement_id == "pet_perfect_care":
+        return {"male": "Pai do Ano", "female": "Mãe do Ano"}.get(profile_gender(), default)
+    return default
+
+
+def achievement_details(achievement_id: str) -> tuple[str, str, str]:
+    _, title, description, _ = next(item for item in CONQUISTAS if item[0] == achievement_id)
+    rarity = "Rara" if is_rare(achievement_id) else "Comum"
+    return achievement_title(achievement_id, title), description, rarity
+
+
+def is_rare(achievement_id: str) -> bool:
+    return achievement_id in _RARE
+
+
+def new_achievement_ids() -> list[str]:
+    result = list(_recent_unlocks)
+    _recent_unlocks.clear()
+    return result
 
 
 def _load() -> set[str]:
@@ -92,6 +119,7 @@ def desbloquear(achievement_id: str) -> bool:
 
     desbloqueadas.add(achievement_id)
     _save(desbloqueadas)
+    _recent_unlocks.append(achievement_id)
     logger.info("Achievement unlocked: %s", achievement_id)
 
     musica = known[3]
@@ -104,11 +132,11 @@ def esta_desbloqueada(achievement_id: str) -> bool:
     return achievement_id in _load()
 
 
-def render_achievements(desbloqueadas: set[str]) -> Align:
-    titulo = Text(text2art("Conquistas"), style="green", justify="center")
+def render_achievements(desbloqueadas: set[str], accent: str = "green") -> Align:
+    titulo = Text("Conquistas", style=f"bold {accent}", justify="center")
     table = Table(
         box=box.SIMPLE_HEAD,
-        border_style="green",
+        border_style=accent,
         expand=True,
         show_header=False,
         padding=(0, 2),
@@ -116,25 +144,29 @@ def render_achievements(desbloqueadas: set[str]) -> Align:
     table.add_column("check", width=3, no_wrap=True)
     table.add_column("info", ratio=1)
 
-    for aid, titulo_ach, descricao, musica in CONQUISTAS:
+    catalogo = [*CONQUISTAS]
+    if _RETIRED[0] in desbloqueadas:
+        catalogo.append(_RETIRED)
+    for aid, titulo_ach, descricao, musica in catalogo:
         unlocked = aid in desbloqueadas
-        check = Text("☑" if unlocked else "☐", style="bold green" if unlocked else "dim white")
-        nome = Text(titulo_ach, style="bold green" if unlocked else "bold white")
-        desc = Text(descricao, style="green" if unlocked else "dim white")
+        check = Text("☑" if unlocked else "☐", style=f"bold {accent}" if unlocked else "dim")
+        nome = Text(achievement_title(aid, titulo_ach), style=f"bold {accent}" if unlocked else "bold")
+        desc = Text(descricao, style="dim")
+        if aid in _RARE:
+            nome.append(" · Rara", style=accent)
         if musica:
-            nome.append(" 🎵" if unlocked else " 🔒", style="bold green" if unlocked else "dim white")
+            nome.append(" 🎵" if unlocked else " 🔒")
         table.add_row(check, Group(nome, desc))
-        table.add_section()
 
-    total = len(CONQUISTAS)
-    feitas = len(desbloqueadas & {a[0] for a in CONQUISTAS})
-    rodape = Text(f"\n{feitas}/{total} conquistas desbloqueadas\nQ/Esc: Voltar", style="dim green", justify="center")
-    panel = Panel(Group(titulo, table, rodape), border_style="green", title="[bold green]Conquistas[/bold green]")
-    return Align.center(panel, vertical="middle")
+    total = len(catalogo)
+    feitas = len(desbloqueadas & {a[0] for a in catalogo})
+    rodape = Text(f"{feitas}/{total} desbloqueadas · Q/Esc para voltar", style="dim", justify="center")
+    return Align.center(Panel(Group(titulo, table, rodape), border_style=accent))
 
 
 class AchievementsWidget(Widget):
     can_focus = True
+    DEFAULT_CSS = "AchievementsWidget { height: auto; }"
 
     def on_mount(self) -> None:
         self.focus()
@@ -145,7 +177,7 @@ class AchievementsWidget(Widget):
             close_current_view(self)
 
     def render(self) -> RenderResult:
-        return render_achievements(_load())
+        return render_achievements(_load(), self.app.current_theme.primary)
 
 
 class AchievementsApp(App[None]):

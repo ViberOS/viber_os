@@ -4,6 +4,14 @@
 
 As faixas autorais do projeto devem manter crédito do compositor no README/release final.
 
+### ViberOS 1.3.0
+
+- **Estacao de Sinais** — instrumental lo-fi.
+- **Linha do Horizonte** — instrumental synthwave.
+- **Luzes na Neve** — instrumental natalino de sinos.
+
+Motivos melódicos criados com o Antigravity, com arranjo e síntese pelo Codex para o ViberOS. As três faixas seguem a licença MIT do projeto e usam sons sintetizados. O gerador reproduz os WAVs a partir das notas MIDI e dos timbres definidos no código.
+
 ## Faixa temporária / terceiro
 
 - `musicas/ViberOS.mp3`: arquivo temporário informado no desenvolvimento como **"Sanctuary OS" — Duskq**. Antes de redistribuir publicamente, confirme os termos/licença de uso e mantenha o crédito apropriado. A intenção do projeto é substituir esta faixa por um tema original.

@@ -12,6 +12,7 @@ from textual.screen import Screen
 from textual.widgets import Input, Static
 
 from modules.core.logger import logger
+from modules.core.profile import GENDER_OPTIONS
 from modules.ui.branding import viberos_logo
 
 try:
@@ -154,7 +155,7 @@ class LifecycleApp(App[None]):
 
 
 class UserSetupScreen(Screen):
-    """Wizard Textual do primeiro acesso: idade -> nome -> senha."""
+    """Wizard Textual do primeiro acesso."""
 
     AUTO_FOCUS = "#setup-input"
 
@@ -167,6 +168,7 @@ class UserSetupScreen(Screen):
 
     #setup-box {
         width: 70;
+        max-width: 100%;
         height: auto;
         padding: 1 3;
         border: double #00cc66;
@@ -222,7 +224,7 @@ class UserSetupScreen(Screen):
     def compose(self) -> ComposeResult:
         with Vertical(id="setup-box"):
             yield Static(viberos_logo(), id="setup-logo")
-            yield Static("Configuração inicial  •  Etapa 1/3", id="setup-progress")
+            yield Static("Configuração inicial  •  Etapa 1/4", id="setup-progress")
             yield Static("DIGITE SUA IDADE:", id="setup-prompt")
             yield Input(id="setup-input", placeholder="Idade")
             yield Static("", id="setup-error")
@@ -270,7 +272,7 @@ class UserSetupScreen(Screen):
 
             self._next_step(
                 step="name",
-                progress="Configuração inicial  •  Etapa 2/3",
+                progress="Configuração inicial  •  Etapa 2/4",
                 prompt="DIGITE SEU NOME DE USUÁRIO:",
                 placeholder="Nome de usuário",
             )
@@ -282,8 +284,22 @@ class UserSetupScreen(Screen):
                 return
             self.data["nome"] = raw
             self._next_step(
+                step="gender",
+                progress="Configuração inicial  •  Etapa 3/4",
+                prompt="GÊNERO · 1 Masculino · 2 Feminino · 3 Prefiro não informar",
+                placeholder="1, 2 ou 3 (Enter para não informar)",
+            )
+            return
+
+        if self.step == "gender":
+            choices = dict(zip(("1", "2", "3"), GENDER_OPTIONS))
+            if raw and raw not in choices:
+                self._set_error("Selecione 1, 2 ou 3.")
+                return
+            self.data["gender"] = choices.get(raw, "unspecified")
+            self._next_step(
                 step="password",
-                progress="Configuração inicial  •  Etapa 3/3",
+                progress="Configuração inicial  •  Etapa 4/4",
                 prompt="DEFINA SUA SENHA:",
                 placeholder="Senha",
                 password=True,

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from rich import box
 from rich.align import Align
+from rich.columns import Columns
 from rich.console import Group
 from rich.markdown import Markdown
 from rich.panel import Panel
@@ -13,7 +13,7 @@ from rich.text import Text
 from textual import on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal
+from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Input, RichLog, Static
 
@@ -21,10 +21,12 @@ from modules.caixa_som import caixa_som
 from modules.ui.branding import viberos_logo
 from modules.core.logger import logger
 from modules.core.paths import ROOT_DIR
-from modules.core.settings import VERSION
+from modules.core.settings import VERSION, settings
 from modules.gerenciar_pastas import gerenciador_pastas
 from modules.shell.commands import CommandProcessor, CommandResult
 from modules.shell.vibash import VibashScreen
+from modules.ui.dynamic_island import DynamicIsland
+from modules.ui.themes import THEMES, valid_theme
 
 
 APP_MENU = (
@@ -36,6 +38,7 @@ APP_MENU = (
     ("6", "Vibash", "vibash"),
     ("7", "Ajuda", "help"),
     ("8", "Desligar sistema", "shutdown"),
+    ("9", "Configurações", "settings"),
 )
 
 
@@ -55,37 +58,19 @@ def _local_datetime_label() -> tuple[str, str]:
     return now.strftime("%Y-%m-%d"), f"{now.strftime('%H:%M')} ({utc_offset})"
 
 
-def render_main_header(display_name: str) -> Group:
-    current = Path(caixa_som.get_musica_atual()).stem
+def render_main_header(display_name: str, accent: str, spacious: bool) -> Group:
+    if not spacious:
+        return Group(Text(f"ViberOS {VERSION} · {display_name}", justify="center", style=f"bold {accent}"))
     current_date, current_time = _local_datetime_label()
-    info = Panel(
-        Align.center(
-            f"User: {display_name}  |  Music: {current}  |  Date: {current_date}  |  Time: {current_time}  |  Version: {VERSION}"
-        ),
-        border_style="green",
-        box=box.SIMPLE_HEAD,
-        expand=False,
-    )
-    logo = Panel(
-        Align.center(viberos_logo()),
-        border_style="green",
-        box=box.DOUBLE,
-    )
-    title = Panel(
-        "[bold green]Lista de Aplicativos[/bold green]",
-        border_style="green",
-        box=box.SIMPLE_HEAD,
-        expand=False,
-    )
-    return Group(Align.center(info), logo, Align.center(title))
+    info = Text(f"{display_name} · {current_date} · {current_time} · v{VERSION}")
+    logo = Panel(Align.center(viberos_logo()), border_style=accent, box=box.DOUBLE)
+    return Group(Align.center(info), logo)
 
 
-def render_app_list() -> Panel:
-    lines: list[str] = []
-    for number, label, _ in APP_MENU:
-        lines.append(f"[{number}] {label}")
-        lines.append("")
-    return Panel("\n".join(lines).rstrip(), border_style="green")
+def render_app_list(accent: str, wide: bool) -> Panel:
+    lines = [Text(f"{number}  {label}") for number, label, _ in APP_MENU]
+    content = Columns(lines, equal=True, padding=(0, 2)) if wide else Group(*lines)
+    return Panel(content, border_style=accent, title="Aplicativos")
 
 
 class MainMenuScreen(Screen):
@@ -95,8 +80,8 @@ class MainMenuScreen(Screen):
 
     CSS = """
     MainMenuScreen {
-        background: #000000;
-        color: #00ff66;
+        background: $background;
+        color: $primary;
         layout: vertical;
     }
 
@@ -115,30 +100,34 @@ class MainMenuScreen(Screen):
         min-height: 3;
         max-height: 12;
         margin: 0 2;
-        background: #000000;
-        color: #d8ffe7;
-        scrollbar-color: #00aa55;
-        scrollbar-background: #001a0d;
+        background: $background;
+        color: $text;
+        scrollbar-color: $primary;
+        scrollbar-background: $surface;
     }
 
     #classic-prompt-row {
+        dock: bottom;
         height: 3;
-        margin: 0 1 1 1;
+        margin: 0 1;
         align-vertical: middle;
     }
 
     #classic-prompt {
         width: auto;
         min-width: 18;
+        max-width: 55%;
+        height: 1;
+        text-wrap: nowrap;
         padding: 0 1;
-        color: #00ff66;
+        color: $primary;
     }
 
     #classic-command {
         width: 1fr;
         border: none;
-        background: #001008;
-        color: #ffffff;
+        background: $surface;
+        color: $text;
     }
 
     #classic-command:focus {
@@ -158,7 +147,7 @@ class MainMenuScreen(Screen):
         yield Static(id="classic-apps")
         yield RichLog(id="classic-output", markup=True, highlight=False, wrap=True)
         with Horizontal(id="classic-prompt-row"):
-            yield Static(id="classic-prompt")
+            yield Static(id="classic-prompt", markup=False)
             yield Input(id="classic-command", placeholder="Digite um número ou comando...")
 
     def on_mount(self) -> None:
@@ -169,21 +158,36 @@ class MainMenuScreen(Screen):
         caixa_som.garantir_playlist()
         self._refresh_menu()
         self.query_one("#classic-command", Input).focus()
-        self.set_interval(0.75, self._refresh_header)
+        self._clock = self.set_interval(0.75, self._refresh_header)
         logger.info("Classic Textual menu mounted")
 
     def on_screen_resume(self) -> None:
+        if hasattr(self, "_clock"):
+            self._clock.resume()
         caixa_som.garantir_playlist()
         self._refresh_menu()
         self.call_after_refresh(self.query_one("#classic-command", Input).focus)
 
     def _refresh_header(self) -> None:
-        self.query_one("#classic-header", Static).update(render_main_header(self.display_name))
+        self.query_one("#classic-header", Static).update(
+            render_main_header(self.display_name, self.app.current_theme.primary,
+                               self.size.width >= 80 and self.size.height >= 27)
+        )
         self._update_prompt()
 
     def _refresh_menu(self) -> None:
         self._refresh_header()
-        self.query_one("#classic-apps", Static).update(render_app_list())
+        self.query_one("#classic-apps", Static).update(
+            render_app_list(self.app.current_theme.primary, self.size.width >= 57)
+        )
+
+    def on_resize(self) -> None:
+        if self.is_mounted:
+            self._refresh_menu()
+
+    def on_screen_suspend(self) -> None:
+        if hasattr(self, "_clock"):
+            self._clock.pause()
 
     def _update_prompt(self) -> None:
         if self.pending_delete:
@@ -229,6 +233,7 @@ class MainMenuScreen(Screen):
             "6": "vibash",
             "7": "help",
             "8": "shutdown",
+            "9": "settings",
             "calendar": "calendar",
             "music": "music",
             "vibegotchi": "vibegotchi",
@@ -301,7 +306,7 @@ class MainMenuScreen(Screen):
 
 
 class CalendarScreen(Screen):
-    CSS = """CalendarScreen { background: #000000; align: center middle; } CalendarWidget { width: 85%; height: 90%; }"""
+    CSS = "CalendarScreen { align: center middle; } CalendarWidget { width: 100%; height: 100%; max-width: 76; }"
     def compose(self) -> ComposeResult:
         from modules.calendario import CalendarWidget
         yield CalendarWidget()
@@ -311,31 +316,21 @@ class CalendarScreen(Screen):
 
 
 class MusicScreen(Screen):
-    CSS = """MusicScreen { background: #000000; align: center middle; } MusicLibraryWidget { width: 80%; height: 90%; }"""
+    CSS = "MusicScreen { align-horizontal: center; }"
     def compose(self) -> ComposeResult:
         from modules.biblioteca import MusicLibraryWidget
         yield MusicLibraryWidget()
 
 
 class AchievementsScreen(Screen):
-    CSS = """AchievementsScreen { background: #000000; align: center middle; } AchievementsWidget { width: 90%; height: 95%; }"""
+    CSS = """AchievementsScreen VerticalScroll { padding: 0 1; }"""
     def compose(self) -> ComposeResult:
         from modules.achievements.main_achievements import AchievementsWidget
-        yield AchievementsWidget()
+        with VerticalScroll():
+            yield AchievementsWidget()
 
 
 class VibegotchiScreen(Screen):
-    CSS = """
-    VibegotchiScreen { background: #000000; align: center middle; }
-    VibegotchiView { width: 100%; height: 100%; align: center middle; }
-    #content { width: 85%; height: auto; max-height: 100%; }
-    #create-box { width: 72; height: auto; padding: 1 2; border: double #00cc66; align-horizontal: center; }
-    #create-message { width: 100%; height: auto; text-align: center; margin-bottom: 1; }
-    #name-row { width: 100%; height: 3; align-horizontal: center; }
-    #name { width: 80%; max-width: 56; }
-    #name-hint { width: 100%; height: 2; text-align: center; color: #008f45; margin-top: 1; }
-    .hidden { display: none; }
-    """
     def compose(self) -> ComposeResult:
         from modules.vibegotchi.main_vibegotchi import VibegotchiView
         yield VibegotchiView()
@@ -343,12 +338,14 @@ class VibegotchiScreen(Screen):
 
 class VibeInvadersScreen(Screen):
     CSS = """
-    VibeInvadersScreen { background: #000000; align: center middle; }
-    VibeInvadersWidget { width: auto; height: auto; }
+    VibeInvadersScreen { background: $background; align: center middle; }
     """
     def compose(self) -> ComposeResult:
         from modules.space_invader.widget import VibeInvadersWidget
         yield VibeInvadersWidget()
+
+    def prepare_for_close(self) -> None:
+        caixa_som.pausar_musica()
 
 
 class ViberOSApp(App[bool]):
@@ -363,22 +360,31 @@ class ViberOSApp(App[bool]):
         Binding("ctrl+c", "back_or_clear", show=False, priority=True),
     ]
 
-    CSS = "Screen { background: #000000; }"
+    CSS = "Screen { background: $background; }"
 
     def __init__(self, username: str, display_name: str):
-        super().__init__(ansi_color=True)
+        super().__init__()
         self.username = username
         self.display_name = display_name
         self._viber_shutdown_requested = False
+        self.island = DynamicIsland()
+        for _, theme in THEMES:
+            self.register_theme(theme)
+        self.theme = valid_theme(settings.theme)
 
     def on_mount(self) -> None:
         # O áudio usa o mesmo event loop do Textual: nada de pygame.music
         # sendo manipulado por threads enquanto o terminal está em app mode.
         caixa_som.set_scheduler(lambda delay, callback: self.set_timer(delay, callback))
         self.set_interval(0.5, caixa_som.atualizar_playlist)
+        self.set_interval(0.15, self._refresh_island)
         self.install_screen(MainMenuScreen(self.username, self.display_name), name="main_menu")
         self.install_screen(VibashScreen(self.username, self.display_name), name="vibash")
         self.push_screen("main_menu")
+
+    async def _refresh_island(self) -> None:
+        if self.screen.is_mounted:
+            await self.island.refresh(self.screen)
 
     def on_unmount(self) -> None:
         caixa_som.clear_scheduler()
@@ -421,7 +427,11 @@ class ViberOSApp(App[bool]):
         if name == "achievements":
             self._push_view(AchievementsScreen())
             return
-        if name in {"rick", "dvd", "hacker", "soldar"}:
+        if name == "settings":
+            from modules.ui.settings_screen import SettingsScreen
+            self._push_view(SettingsScreen())
+            return
+        if name in {"rick", "dvd", "hacker", "soldar", "christmas"}:
             from modules.ui.secrets import make_secret_screen
             secret = make_secret_screen(name, *args)
             if secret is not None:

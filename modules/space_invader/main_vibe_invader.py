@@ -25,10 +25,6 @@ class VibeInvadersApp(App):
         align: center middle;
         background: #000000;
     }
-    VibeInvadersWidget {
-        width: auto;
-        height: auto;
-    }
     """
 
     def compose(self) -> ComposeResult:

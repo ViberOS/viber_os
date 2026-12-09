@@ -40,7 +40,7 @@ class SettingsTests(unittest.TestCase):
 class PetTests(unittest.TestCase):
     def test_invalid_saved_fields_are_rejected(self):
         good = Vibegotchi("Teste").para_dict()
-        for field, value in (("fome", "50"), ("aura", None), ("vezes_alimentado", "3")):
+        for field, value in (("fome", "50"), ("energia", None), ("vezes_alimentado", "3")):
             with self.subTest(field=field):
                 with self.assertRaises(ValueError):
                     Vibegotchi.de_dict({**good, field: value})

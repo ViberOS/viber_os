@@ -7,6 +7,7 @@ Widget Textual que encapsula todo o loop de jogo.
 from __future__ import annotations
 
 from textual.widget import Widget
+from rich.text import Text
 from textual.app import RenderResult
 from textual.events import Key
 
@@ -24,7 +25,7 @@ from modules.space_invader.save import (
     load_style,
     save_style,
 )
-from modules.space_invader.config import FPS, apply_style
+from modules.space_invader.config import FPS, HEIGHT, WIDTH, apply_style
 from modules.space_invader import sound
 from modules.core.navigation import close_current_view
 
@@ -45,6 +46,7 @@ class VibeInvadersWidget(Widget):
     """Widget que roda a máquina de estados do Vibe Invaders."""
 
     can_focus = True
+    DEFAULT_CSS = "VibeInvadersWidget { width: 100%; height: 100%; }"
 
     def __init__(self) -> None:
         super().__init__()
@@ -56,6 +58,7 @@ class VibeInvadersWidget(Widget):
         self._viber_style:         str       = load_style()
         self._viber_gameover_tick: int       = 0
         self._viber_victory_tick:  int       = 0
+        self._viber_resize_hint = False
 
         apply_style(self._viber_style)
 
@@ -71,6 +74,8 @@ class VibeInvadersWidget(Widget):
             tick_anim()
 
         elif self._viber_state == "game":
+            if not self._arena_fits():
+                return
             assert self._viber_game is not None
             self._viber_game.update()
 
@@ -109,23 +114,23 @@ class VibeInvadersWidget(Widget):
     # ── input ────────────────────────────────────────────────────────────────
     def on_key(self, event: Key) -> None:
         event.stop()
+        if event.key.lower() in {"q", "escape"}:
+            sound.stop_music()
+            close_current_view(self)
+            return
 
         key = _KEY_MAP.get(event.key)
         if key is None and len(event.key) == 1:
             key = event.key.encode()
 
         if self._viber_state == "menu":
-            if event.key.lower() in {"q", "escape"}:
-                sound.stop_music()
-                close_current_view(self)
-                return
             # qualquer tecla reseta a animação idle
             if key:
                 reset_anim()
             self._handle_menu_key(key)
 
         elif self._viber_state == "game":
-            if key and self._viber_game:
+            if key and self._viber_game and self._arena_fits():
                 self._viber_game.handle_input(key)
 
         elif self._viber_state in ("gameover", "victory"):
@@ -151,6 +156,10 @@ class VibeInvadersWidget(Widget):
             save_style(self._viber_style)
 
         if result == "game":
+            self._viber_resize_hint = not self._arena_fits()
+            if self._viber_resize_hint:
+                self.refresh()
+                return
             self._viber_game = Game(self._viber_highscore)
             self._viber_state = "game"
 
@@ -159,11 +168,21 @@ class VibeInvadersWidget(Widget):
             close_current_view(self)
 
     # ── render ───────────────────────────────────────────────────────────────
+    def _arena_fits(self) -> bool:
+        return self.size.width >= WIDTH + 4 and self.size.height >= HEIGHT + 4
+
+    def _resize_message(self) -> str:
+        return f"Aumente a área do jogo para {WIDTH + 4}×{HEIGHT + 4}. Esc volta."
+
     def render(self) -> RenderResult:
         if self._viber_state == "menu":
-            return draw_menu(self._viber_style, self._viber_menu_selected)
+            compact = self.size.width < 64 or self.size.height < 30
+            message = self._resize_message() if self._viber_resize_hint and not self._arena_fits() else ""
+            return draw_menu(self._viber_style, self._viber_menu_selected, compact=compact, message=message)
 
         elif self._viber_state == "game":
+            if not self._arena_fits():
+                return Text(self._resize_message(), justify="center", style="yellow")
             assert self._viber_game is not None
             return self._viber_game.draw()
 

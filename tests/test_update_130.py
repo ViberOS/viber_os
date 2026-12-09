@@ -1,0 +1,339 @@
+"""Regressões do rework 1.3.0 nos pontos de entrada do Textual."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import deque
+from datetime import date
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from textual.widgets import Input, OptionList, Select, Switch
+
+from modules import christmas
+from modules.achievements import main_achievements as achievements
+from modules.caixa_som import CaixaSom, caixa_som
+from modules.core import profile
+from modules.core.paths import MUSIC_DIR
+from modules.core.settings import settings
+from modules.core.storage import load_json, save_json
+from modules.shell.commands import CommandProcessor
+from modules.ui.app import ViberOSApp
+from modules.ui.ascii_animation import AsciiAnimation, load_ascii_animations
+from modules.ui.lifecycle import UserSetupApp
+from modules.space_invader.widget import VibeInvadersWidget
+from modules.vibegotchi import main_vibegotchi as pet_ui
+from modules.vibegotchi.pet import Vibegotchi
+
+
+class LocalClock(date):
+    day = date(2026, 12, 1)
+
+    @classmethod
+    def today(cls):
+        return cls.day
+
+
+@pytest.fixture
+def clock(tmp_path, monkeypatch):
+    monkeypatch.setattr(christmas, "date", LocalClock)
+    monkeypatch.setattr(christmas, "_DISCOVERY", tmp_path / "christmas.json")
+    monkeypatch.setattr(LocalClock, "day", date(2026, 12, 1))
+    return LocalClock
+
+
+@pytest.fixture
+def saves(tmp_path, monkeypatch):
+    monkeypatch.setattr(profile, "USER_DATA_FILE", tmp_path / "perfil.json")
+    monkeypatch.setattr(achievements, "_SAVE", tmp_path / "conquistas.json")
+    monkeypatch.setattr(achievements, "_MUSICAS_DIR", tmp_path)
+    monkeypatch.setattr(achievements, "_recent_unlocks", deque())
+    monkeypatch.setattr(pet_ui, "SAVE", tmp_path / "pet.json")
+    monkeypatch.setattr("modules.core.settings.SETTINGS_FILE", tmp_path / "config.json")
+    monkeypatch.setattr(settings, "theme", "vibe-green")
+    monkeypatch.setattr(settings, "animations", True)
+    return tmp_path
+
+
+def test_all_three_attributes_must_reach_zero_before_illness():
+    pet = Vibegotchi("Pixel")
+    pet.energia = 0
+    pet.limitar_valores()
+    assert pet.expressao() == "sleepy"
+    assert not pet.doente
+    pet.fome = 100
+    pet.humor = 5
+    pet.passar_tempo()
+    assert pet.cuidados == (0, 0, 0)
+    assert pet.expressao("happy") == "sick"
+    assert not pet.medicar()
+    pet.alimentar()
+    assert pet.doente and pet.medicar()
+    assert pet.expressao() != "sick"
+    assert pet.vezes_alimentado == 1
+
+
+def test_pet_migration_and_achievement_history(saves):
+    old = {"nome": "Pixel", "fome": 95, "energia": 0, "humor": 0,
+           "aura": 1000, "vezes_alimentado": 2, "transcendeu": True}
+    save_json(pet_ui.SAVE, old)
+    save_json(achievements._SAVE, ["vg_aura"])
+    pet = pet_ui.carregar_jogo()
+    assert pet is not None
+    assert pet.cuidados == (5, 0, 0) and not pet.doente
+    pet.passar_tempo()
+    pet_ui.salvar_jogo(pet)
+    pet_ui.registrar_conquistas(pet)
+    pet_ui.registrar_conquistas(pet)
+    assert load_json(pet_ui.SAVE.with_name("pet.json.1.2.bak"), {}) == old
+    assert "aura" not in load_json(pet_ui.SAVE, {})
+    assert achievements._load() == {"vg_aura", "pet_sick"}
+    assert achievements.new_achievement_ids() == ["pet_sick"]
+    assert pet_ui.carregar_jogo().doente
+
+
+def test_perfect_care_identity_survives_gender_edits(saves):
+    save_json(profile.USER_DATA_FILE, {"nome": "Pessoa", "password_hash": "existing"})
+    pet = Vibegotchi("Pixel")
+    assert not pet.cuidados_perfeitos
+    pet_ui.registrar_conquistas(pet)
+    pet.fome = 0
+    pet_ui.registrar_conquistas(pet)
+    assert achievements.achievement_details("pet_perfect_care") == (
+        "Tutor do Ano", "Deixe os três indicadores de cuidado no máximo", "Rara"
+    )
+    for value, title in (("male", "Pai do Ano"), ("female", "Mãe do Ano"), ("unspecified", "Tutor do Ano")):
+        assert profile.set_profile_gender(value)
+        pet_ui.registrar_conquistas(pet)
+        assert achievements.achievement_details("pet_perfect_care")[0] == title
+    assert achievements._load() == {"pet_perfect_care"}
+    assert achievements.new_achievement_ids() == ["pet_perfect_care"]
+    assert load_json(profile.USER_DATA_FILE, {})["password_hash"] == "existing"
+
+
+@pytest.mark.parametrize("day, expected", [
+    (date(2026, 11, 30), False), (date(2026, 12, 1), True),
+    (date(2026, 12, 31), True), (date(2027, 1, 1), False),
+])
+def test_christmas_boundaries(day, expected, clock, monkeypatch):
+    clock.day = day
+    monkeypatch.setattr(caixa_som, "atualizar_disponibilidade_sazonal", lambda: None)
+    assert "christmas" not in CommandProcessor.PUBLIC_COMMANDS
+    assert not christmas.christmas_music_available()
+    result = CommandProcessor("tester", "Tester").execute("ChRiStMaS")
+    assert (result.launch == "christmas") is expected
+    assert christmas.christmas_music_available() is expected
+    assert not christmas.christmas_music_available(date(2027, 12, 1))
+
+
+@pytest.fixture
+def seasonal_player(tmp_path, clock, monkeypatch):
+    monkeypatch.setattr(CaixaSom, "_instance", None)
+    monkeypatch.setattr("modules.caixa_som.MUSIC_STATE_FILE", tmp_path / "state.json")
+    mixer = Mock()
+    mixer.get_init.return_value = True
+    mixer.music.get_busy.return_value = True
+    mixer.music.get_volume.return_value = 0.5
+    monkeypatch.setattr("modules.caixa_som.mixer", mixer)
+    monkeypatch.setattr(settings, "music_autoplay", True)
+    monkeypatch.setattr(settings, "music_fade_ms", 100)
+    audio = CaixaSom()
+    return audio, mixer
+
+
+def test_seasonal_queue_random_direct_and_saved_state(seasonal_player, clock, monkeypatch):
+    audio, mixer = seasonal_player
+    track = christmas.CHRISTMAS_TRACK
+    assert "Estacao de Sinais.wav" in {p.name for p in audio.listar_musicas()}
+    assert "Linha do Horizonte.wav" in {p.name for p in audio.listar_musicas()}
+    audio.tocar_musica(track, transicao=False)
+    mixer.music.load.assert_not_called()
+    audio._refill_queue()
+    assert track not in audio._queue
+
+    assert christmas.unlock_christmas()
+    audio._refill_queue()
+    assert track in audio._queue
+    audio.tocar_musica(track, transicao=False)
+    assert audio.playback_status() == (track, "playing")
+    assert load_json(audio.musica_atual, {})["musica_atual"] == track
+    clock.day = date(2027, 1, 1)
+    audio._queue.insert(0, track)
+    audio.atualizar_playlist()
+    mixer.music.stop.assert_called_once()
+    assert track not in audio._queue
+    assert audio.get_musica_atual() != track
+
+    save_json(audio.musica_atual, {"musica_atual": track, "muted": True})
+    monkeypatch.setattr(CaixaSom, "_instance", None)
+    restored = CaixaSom()
+    assert restored.get_musica_atual() == "mute"
+    assert restored.playback_status()[0] != track
+
+
+def test_year_turn_cancels_pending_fade_and_preserves_active_track(seasonal_player, clock):
+    audio, mixer = seasonal_player
+    normal = "Estacao de Sinais.wav"
+    audio.tocar_musica(normal, volume=0.32, transicao=False)
+    pending = []
+    audio.set_scheduler(lambda _, fn: pending.append(fn))
+    assert christmas.unlock_christmas()
+    audio.tocar_musica(christmas.CHRISTMAS_TRACK, transicao=True)
+    assert audio.get_musica_atual() == normal
+    pending[0]()
+    clock.day = date(2027, 1, 1)
+    pending[-1]()
+    assert audio.playback_status() == (normal, "playing")
+    assert mixer.music.load.call_count == 1
+    mixer.music.set_volume.assert_called_with(0.32)
+    mixer.music.stop.assert_not_called()
+
+
+def test_all_ascii_states_have_original_loop_duration():
+    cats = load_ascii_animations("vibegotchi")
+    assert set(cats) == {"idle", "happy", "sick", "angry", "sad", "sleepy", "affectionate"}
+    for sizes in cats.values():
+        for size, (deadlines, frames) in sizes.items():
+            width, height = (38, 14) if size == "normal" else (24, 9)
+            assert deadlines[-1] == 3000
+            assert len(set(frames)) > 1
+            assert all(len(frame.splitlines()) == height for frame in frames)
+            assert all(len(line) == width for frame in frames for line in frame.splitlines())
+    assert load_ascii_animations("christmas")["tree"]["normal"][0][-1] == 2560
+
+
+def test_profile_setup_accepts_new_step():
+    async def scenario():
+        app = UserSetupApp()
+        async with app.run_test(size=(46, 20)) as pilot:
+            for value in ("22", "Tester", "2", "senha-segura"):
+                app.screen.query_one(Input).value = value
+                await pilot.press("enter")
+            await pilot.pause(0.4)
+        assert app.return_value["gender"] == "female"
+    asyncio.run(scenario())
+
+
+def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
+    save_json(profile.USER_DATA_FILE, {"nome": "Tester"})
+    save_json(pet_ui.SAVE, Vibegotchi("Pixel").para_dict())
+    normal = "Linha do Horizonte.wav"
+    playback = [normal, "playing"]
+    for method in ("init", "garantir_playlist", "atualizar_playlist", "pausar_musica", "atualizar_disponibilidade_sazonal"):
+        monkeypatch.setattr(caixa_som, method, lambda: None)
+    monkeypatch.setattr(caixa_som, "playback_status", lambda: tuple(playback))
+    monkeypatch.setattr(caixa_som, "musicas", MUSIC_DIR)
+
+    async def scenario():
+        app = ViberOSApp("tester", "Tester")
+        async with app.run_test(size=(42, 16)) as pilot:
+            async def main_command(raw):
+                app.screen.query_one("#classic-command", Input).value = raw
+                await pilot.press("enter")
+                await pilot.pause(0.2)
+
+            await pilot.pause(0.2)
+            island = app.screen.query_one("#dynamic-island")
+            assert "Linha do Horizonte" in island.render().plain
+            assert app.screen.query_one("#classic-command").region.y < 16
+
+            await main_command("9")
+            themes = app.screen.query_one("#theme-choice", Select)
+            themes.value = "crimson"
+            app.screen.query_one("#profile-gender", Select).value = "male"
+            app.screen.query_one("#animations", Switch).value = False
+            await pilot.pause(0.2)
+            assert app.theme == "crimson" and profile.profile_gender() == "male"
+            assert load_json(saves / "config.json", {})["theme"] == "crimson"
+            assert load_json(saves / "config.json", {})["animations"] is False
+            with monkeypatch.context() as failure:
+                failure.setattr("modules.core.settings.save_json", Mock(side_effect=OSError("read-only")))
+                themes.value = "midnight"
+                await pilot.pause(0.2)
+                assert app.theme == themes.value == "crimson"
+                assert "Falha ao salvar" in app.screen.query_one("#settings-status").render().plain
+            await pilot.press("escape")
+            await pilot.pause(0.1)
+
+            await main_command("3")
+            animation = app.screen.query_one(AsciiAnimation)
+            assert animation.region.height == 9
+            rows = animation.render().plain.splitlines()
+            assert {len(row) for row in rows} == {24}
+            await pilot.press("enter")
+            assert animation.state == "happy"
+            await pilot.press("escape")
+            await pilot.pause(0.1)
+
+            await main_command("6")
+            app.screen.query_one("#command", Input).value = "Christmas"
+            await pilot.press("enter")
+            await pilot.pause(0.3)
+            assert app.screen.query_one(AsciiAnimation).state == "tree"
+            assert app.screen.query_one("#dynamic-island")
+            await pilot.press("escape")
+            await pilot.pause(0.15)
+            await pilot.press("escape")
+            await pilot.pause(0.15)
+
+            await main_command("2")
+            option_ids = {option.id for option in app.screen.query_one(OptionList).options}
+            assert christmas.CHRISTMAS_TRACK in option_ids
+            clock.day = date(2027, 1, 1)
+            await pilot.pause(0.6)
+            options = app.screen.query_one(OptionList).options
+            assert christmas.CHRISTMAS_TRACK not in {option.id for option in options}
+            await pilot.press("escape")
+
+    asyncio.run(scenario())
+
+
+def test_textual_island_queues_rare_alerts_and_survives_navigation(saves, monkeypatch):
+    display_time = [100.0]
+    monkeypatch.setattr("modules.ui.dynamic_island.monotonic", lambda: display_time[0])
+    for method in ("init", "garantir_playlist", "atualizar_playlist", "pausar_musica", "tocar_musica"):
+        monkeypatch.setattr(caixa_som, method, lambda *args, **kwargs: None)
+    monkeypatch.setattr(caixa_som, "playback_status", lambda: (None, "stopped"))
+    assert achievements.desbloquear("vg_nomeado")
+    assert achievements.desbloquear("pet_perfect_care")
+
+    async def scenario():
+        app = ViberOSApp("tester", "Tester")
+        async with app.run_test(size=(88, 34)) as pilot:
+            await pilot.pause(0.2)
+            island = app.screen.query_one("#dynamic-island")
+            assert "Tutor do Ano · Rara" in island.render().plain
+            assert island.has_class("rare")
+            before = island.render().plain
+            display_time[0] += 0.25
+            await pilot.pause(0.2)
+            assert island.render().plain != before
+
+            app.open_module("calendar")
+            await pilot.pause(0.2)
+            assert "Tutor do Ano" in app.screen.query_one("#dynamic-island").render().plain
+            await pilot.press("right", "escape")
+            await pilot.pause(0.15)
+            display_time[0] += 5
+            await pilot.pause(0.2)
+            assert ":O · Comum" in app.screen.query_one("#dynamic-island").render().plain
+            app.open_module("achievements")
+            await pilot.pause(0.2)
+            assert app.screen.query_one("#dynamic-island")
+            await pilot.press("escape")
+            await pilot.resize_terminal(42, 16)
+            app.open_module("vibe_invaders")
+            await pilot.pause(0.25)
+            game = app.screen.query_one(VibeInvadersWidget)
+            await pilot.press("enter")
+            assert game._viber_state == "menu" and game._viber_resize_hint
+            await pilot.resize_terminal(88, 34)
+            await pilot.pause(0.15)
+            await pilot.press("enter")
+            assert game._viber_state == "game"
+            await pilot.press("escape")
+            await pilot.pause(0.15)
+            assert app.screen.query_one("#classic-command", Input).has_focus
+
+    asyncio.run(scenario())

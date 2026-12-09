@@ -245,7 +245,21 @@ def tick_anim() -> None:
 
 
 # ── draw_menu ─────────────────────────────────────────────────────────────────
-def draw_menu(style: str = "retro", selected: int = 0) -> Align:
+def draw_menu(style: str = "retro", selected: int = 0, *, compact: bool = False, message: str = "") -> Align:
+    labels = [
+        "Jogar",
+        f"Estilo: {'RETRO (Easy)' if style == 'retro' else 'VIBE (Hard)'}",
+        "Voltar ao ViberOS",
+    ]
+    if compact:
+        menu = Text("Vibe Invaders\n\n", style="bold green", justify="center")
+        for i, label in enumerate(labels):
+            menu.append(f"{'▶' if i == selected else ' '} {label}\n",
+                        style="bold green" if i == selected else "dim")
+        menu.append("\n↑ ↓ · Enter · Esc volta", style="dim")
+        if message:
+            menu.append(f"\n{message}", style="yellow")
+        return Align.center(menu, vertical="middle")
 
     # VIBE
     vibe_text = Text(justify="center")
@@ -273,11 +287,6 @@ def draw_menu(style: str = "retro", selected: int = 0) -> Align:
 
     versao = Text("v1.2", style="dim green", justify="center")
 
-    labels = [
-        "Jogar",
-        f"Estilo:  {'RETRO (Easy)' if style == 'retro' else 'VIBE (Hard)'}",
-        "Voltar ao ViberOS",
-    ]
     menu = Text(justify="center")
     menu.append("\n")
     for i, label in enumerate(labels):
