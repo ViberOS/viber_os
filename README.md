@@ -6,9 +6,9 @@ O ViberOS combina uma interface TUI moderna construída com **Textual**, renderi
 
 ---
 
-## ✅ Versão atual: 1.2.1 — Patch de Estabilidade
+## ✅ Versão atual: 1.2.2 — Correções de Estabilidade
 
-Lançada em **23/09/2026**, a 1.2.1 corrige a rolagem no Vibash, suaviza a troca de etapas no primeiro acesso e resolve falhas no áudio, no Vibe Invaders, no calendário e em dados salvos. Veja os detalhes no [changelog](CHANGELOG.md).
+Lançada em **09/12/2026**, a 1.2.2 preserva cópias de perfis inválidos, mantém o mudo e a faixa selecionada no login, corrige o redirecionamento `echo >` / `echo >>` no Vibash, retenta recompensas musicais pendentes, trata diretórios no Windows e exibe aviso para comandos secretos indisponíveis. Veja os detalhes no [changelog](CHANGELOG.md).
 
 A versão 1.2.0, lançada em 19/08/2026, trouxe a migração estrutural para Textual.
 
