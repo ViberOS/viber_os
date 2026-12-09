@@ -6,7 +6,7 @@ from modules.core.paths import DATA_DIR
 from modules.core.storage import load_json, save_json
 
 
-CHRISTMAS_TRACK = "Luzes na Neve.wav"
+CHRISTMAS_TRACK = "christmas.wav"
 _DISCOVERY = DATA_DIR / "christmas.json"
 
 

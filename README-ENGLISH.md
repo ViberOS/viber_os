@@ -9,9 +9,8 @@ ViberOS combines a modern **Textual** TUI, Rich renderables, a Bash-inspired she
 ## ViberOS 1.3.0 — Christmas Update
 
 - The main menu, Vibash, and integrated applications share one Textual runtime. The Dynamic Island displays playback and queues achievement notifications.
-- Use `settings` or menu shortcut `9` to change the theme, edit your gender preference, or control animations.
-- VibeGotchi has seven ASCII animations, three care attributes, and a medicine action.
-- VibeMusic adds two permanent tracks and one tied to December’s secret event.
+- Use `settings` or menu shortcut `8` to change the theme, edit your gender preference, or control animations.
+- VibeGotchi has seven original GIFs, three care attributes, and a medicine action.
 
 See the [changelog](CHANGELOG-ENGLISH.md) for release details.
 
@@ -34,8 +33,8 @@ Classic ViberOS Menu
     ├─ Achievements
     ├─ Vibash
     ├─ Help
-    ├─ Shutdown
-    └─ Settings
+    ├─ [8] Settings
+    └─ [9] Shutdown
 ```
 
 On first run, ViberOS asks for **age, username, gender preference, and password** through a Textual setup wizard. Password input is masked and only a derived password hash is stored locally.
@@ -139,8 +138,6 @@ The playlist can:
 - pause while an application owns the soundtrack;
 - resume system playback after returning.
 
-The library includes **Estacao de Sinais** and **Linha do Horizonte**. See the [audio credits](medias/sons/CREDITS.md) for authorship and licensing.
-
 Most of the current soundtrack was created specifically for the project. The temporary main track `ViberOS.mp3` is still planned to be replaced by a fully original composition.
 
 ---
@@ -205,7 +202,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. The ASCII frames ship as data. To regenerate them from the original GIFs, install Pillow and run `python scripts/convert_gif_animations.py <GIF-directory>`.
+Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. VibeGotchi displays its GIFs in Windows Terminal and other terminals with compatible graphics. Press `G` on the pet screen to open the original GIF in an external viewer.
 
 The current UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich renders content inside Textual widgets.
 

@@ -7,3 +7,4 @@ pygame-ce==2.5.8
 rich==15.0.0
 simpleeval==1.0.7
 textual==8.2.8
+textual-image[textual,numpy]==0.14.4

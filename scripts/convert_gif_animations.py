@@ -1,4 +1,4 @@
-"""Pré-converte os GIFs fornecidos para Textual usando Pillow (só na geração)."""
+"""Pré-converte o GIF da árvore de Natal para ASCII usando Pillow."""
 
 import argparse
 import json
@@ -8,26 +8,7 @@ import numpy as np
 from PIL import Image, ImageSequence
 
 
-VIBEGOTCHI = {
-    "idle": ("gom42cgom42cgom4", 337, 292),
-    "happy": ("7by3707by3707by3", 330, 294),
-    "angry": ("m9twejm9twejm9tw", 356, 300),
-    "sad": ("2h9ffx2h9ffx2h9f", 357, 294),
-    "sleepy": ("lniehilniehilnie", 349, 296),
-    "affectionate": ("lxkvm4lxkvm4lxkv", 334, 275),
-    "sick": ("47zm7m47zm7m47zm", 360, 292),
-}
 ASSETS = Path(__file__).resolve().parents[1] / "medias" / "ascii"
-
-
-def cat_mask(frame, floor, height):
-    # Centraliza pelo corpo, com base fixa mesmo quando aparecem os acessórios.
-    gray = frame.convert("L").point(lambda light: 255 if light >= 135 else 0)
-    scale = 260 / height
-    width = round(472 / scale)
-    crop_height = round(360 / scale)
-    bottom = floor + round(8 / scale)
-    return gray.crop((320 - width // 2, bottom - crop_height, 320 + width // 2, bottom))
 
 
 def tree_mask(frame):
@@ -72,15 +53,9 @@ def save(name, animations):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sources", type=Path, help="Pasta com os oito GIFs originais")
+    parser.add_argument("sources", type=Path, help="Pasta com o GIF da árvore de Natal")
     args = parser.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
-    cats = {}
-    for state, (suffix, floor, height) in VIBEGOTCHI.items():
-        source = args.sources / f"Gemini_Generated_Gif_{suffix}.gif"
-        cats[state] = convert(source, lambda frame: cat_mask(frame, floor, height),
-                              {"normal": (38, 14), "compact": (24, 9)}, " .:+#")
-    save("vibegotchi.json", cats)
     save("christmas.json", {
         "tree": convert(args.sources / "Animação Natalina na Neve.gif", tree_mask,
                         {"normal": (40, 19), "compact": (24, 12)}, " .:*oO#@")

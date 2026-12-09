@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from textual import on
-from textual.app import App, ComposeResult
-from textual.binding import Binding
-from textual.containers import Vertical
-from textual.widgets import OptionList, Static
-from textual.widgets.option_list import Option
+from art import text2art
+from rich import box
+from rich.align import Align
+from rich.console import Group
+from rich.panel import Panel
+from rich.text import Text
+from textual.app import App, ComposeResult, RenderResult
+from textual.events import Key
+from textual.widget import Widget
 
 from modules.achievements.main_achievements import desbloquear
 from modules.caixa_som import caixa_som
@@ -15,88 +18,109 @@ from modules.core.logger import logger
 from modules.core.navigation import close_current_view
 
 
-class MusicLibraryWidget(Vertical):
-    BINDINGS = [
-        Binding("n", "next_track", show=False),
-        Binding("m", "mute", show=False),
-        Binding("q,escape", "back", show=False),
-    ]
+_MUSIC_LOGO = text2art("MUSICAS")
+
+
+class MusicLibraryWidget(Widget):
+    """Biblioteca clássica com indicação da faixa selecionada e navegação por teclado."""
+
+    can_focus = True
     DEFAULT_CSS = """
-    MusicLibraryWidget { width: 100%; max-width: 76; height: 100%; padding: 0 1; }
-    MusicLibraryWidget #music-title { height: 1; color: $primary; text-style: bold; }
-    MusicLibraryWidget OptionList { height: 1fr; }
-    MusicLibraryWidget #music-help, MusicLibraryWidget #music-error { height: auto; }
-    MusicLibraryWidget #music-error { color: $error; }
+    MusicLibraryWidget { width: 80%; min-width: 40; max-width: 100%; height: 100%; }
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.musicas: list[Path] = []
-
-    def compose(self) -> ComposeResult:
-        yield Static("VibeMusic", id="music-title")
-        yield OptionList(id="music-tracks")
-        yield Static("Enter toca · N próxima · M mudo · Esc volta", id="music-help")
-        yield Static("", id="music-error")
+        self.selected = 0
+        self.error_message = ""
 
     def on_mount(self) -> None:
         try:
             caixa_som.init()
         except Exception:
             logger.exception("Music library could not initialize audio")
-            self._error("Áudio indisponível. Veja o log do sistema.")
+            self.error_message = "Áudio indisponível. Veja o log do sistema."
+        self.focus()
         self._refresh_list()
-        self.query_one(OptionList).focus()
         self.set_interval(0.5, self._refresh_list)
 
-    def _error(self, message: str) -> None:
-        widget = self.query_one("#music-error", Static)
-        widget.update(message)
-        widget.display = bool(message)
-
     def _refresh_list(self) -> None:
-        tracks = self.query_one(OptionList)
-        new = caixa_som.listar_musicas()
-        if new == self.musicas and tracks.option_count:
-            return
-        prior = None
-        if tracks.highlighted is not None:
-            prior = tracks.get_option_at_index(tracks.highlighted).id
-        self.musicas = new
-        tracks.clear_options()
-        if not new:
-            tracks.add_option(Option("Nenhuma música disponível", disabled=True))
-            return
-        tracks.add_options(Option(track.stem, id=track.name) for track in new)
-        tracks.highlighted = next((index for index, track in enumerate(new) if track.name == prior), 0)
+        try:
+            new = caixa_som.listar_musicas()
+        except OSError:
+            logger.exception("Music library refresh failed")
+            self.error_message = "Falha ao atualizar a biblioteca."
+        else:
+            if new != self.musicas:
+                previous = self.musicas[self.selected] if self.musicas else None
+                self.musicas = new
+                self.selected = new.index(previous) if previous in new else min(self.selected, max(0, len(new) - 1))
+        self.refresh()
 
-    @on(OptionList.OptionSelected)
-    def play_track(self, event: OptionList.OptionSelected) -> None:
-        filename = event.option.id
-        # A lista pode ter ficado um frame atrás da mudança de data.
-        if filename not in {track.name for track in caixa_som.listar_musicas()}:
-            self._refresh_list()
+    def on_key(self, event: Key) -> None:
+        key = event.key.lower()
+        if key not in {"up", "down", "enter", "n", "m", "q", "escape"}:
+            return
+        event.stop()
+        if key in {"q", "escape"}:
+            close_current_view(self)
             return
         try:
-            caixa_som.tocar_musica(filename, loop=0)
-            desbloquear("sys_musica")
-            self._error("")
-        except Exception:
-            logger.exception("Music library could not play track")
-            self._error("Não foi possível tocar a faixa.")
-
-    def action_next_track(self) -> None:
-        caixa_som.tocar_proxima()
-        self._error("")
-
-    def action_mute(self) -> None:
-        if caixa_som.get_musica_atual() == "mute":
-            caixa_som.desmutar()
+            if key in {"up", "down"} and self.musicas:
+                self.selected = (self.selected + (1 if key == "down" else -1)) % len(self.musicas)
+            elif key == "enter" and self.musicas:
+                track = self.musicas[self.selected]
+                if track in caixa_som.listar_musicas():
+                    caixa_som.tocar_musica(track.name, loop=0)
+                    desbloquear("sys_musica")
+                self._refresh_list()
+            elif key == "n":
+                caixa_som.tocar_proxima()
+            elif key == "m":
+                if caixa_som.get_musica_atual() == "mute":
+                    caixa_som.desmutar()
+                else:
+                    caixa_som.mutar()
+        except (OSError, RuntimeError, ValueError):
+            logger.exception("Music library input failed")
+            self.error_message = "Erro no controle de áudio. Veja o log."
         else:
-            caixa_som.mutar()
+            self.error_message = ""
+        self.refresh()
 
-    def action_back(self) -> None:
-        close_current_view(self)
+    def render(self) -> RenderResult:
+        accent = self.app.current_theme.primary
+        large = self.size.width >= 49 and self.size.height >= 23
+        title = (
+            Panel(Align.center(_MUSIC_LOGO), border_style=accent, style=accent, box=box.DOUBLE)
+            if large else Text("MÚSICAS", justify="center", style=f"bold {accent}")
+        )
+        title_height = len(_MUSIC_LOGO.splitlines()) + 2 if large else 1
+        capacity = max(1, self.size.height - title_height - 7 - bool(self.error_message))
+        spaced = large and bool(self.musicas) and 2 * len(self.musicas) - 1 <= capacity
+        if spaced:
+            capacity = len(self.musicas)
+        first = min((self.selected // capacity) * capacity, max(0, len(self.musicas) - capacity))
+        listing = Text(no_wrap=True, overflow="ellipsis")
+        for index, track in enumerate(self.musicas[first:first + capacity], start=first):
+            if listing:
+                listing.append("\n\n" if spaced else "\n")
+            selected = index == self.selected
+            marker = "▶" if selected else " "
+            listing.append(f"[{index + 1:02d}]  {marker}  {track.stem}", style=f"bold {accent}" if selected else "dim")
+        if not self.musicas:
+            listing.append("Nenhuma música disponível.", style="yellow")
+
+        filename, state = caixa_som.playback_status()
+        now = "Mudo" if state == "muted" else Path(filename).stem if filename else "—"
+        current = Text(f"Música atual: {now}", justify="center", style=f"bold {accent}")
+        footer = Text("↑ ↓ Navegar · Enter Toca · N Próxima · M Mudo · Esc Volta", justify="center", style="dim")
+        content = [title, listing, current]
+        if self.error_message:
+            content.append(Text(self.error_message, style="bold red", justify="center"))
+        content.append(footer)
+        return Align.center(Panel(Group(*content), border_style=accent), vertical="middle")
 
 
 class MusicLibraryApp(App[None]):

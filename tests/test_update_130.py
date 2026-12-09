@@ -9,10 +9,12 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from textual.widgets import Input, OptionList, Select, Switch
+from textual.widgets import Input, Select, Switch
+from textual_image.widget import SixelImage
 
 from modules import christmas
 from modules.achievements import main_achievements as achievements
+from modules.biblioteca import MusicLibraryWidget
 from modules.caixa_som import CaixaSom, caixa_som
 from modules.core import profile
 from modules.core.paths import MUSIC_DIR
@@ -24,6 +26,7 @@ from modules.ui.ascii_animation import AsciiAnimation, load_ascii_animations
 from modules.ui.lifecycle import UserSetupApp
 from modules.space_invader.widget import VibeInvadersWidget
 from modules.vibegotchi import main_vibegotchi as pet_ui
+from modules.vibegotchi.gif_animation import GifAnimation, load_gif
 from modules.vibegotchi.pet import Vibegotchi
 
 
@@ -131,6 +134,9 @@ def test_christmas_boundaries(day, expected, clock, monkeypatch):
 def seasonal_player(tmp_path, clock, monkeypatch):
     monkeypatch.setattr(CaixaSom, "_instance", None)
     monkeypatch.setattr("modules.caixa_som.MUSIC_STATE_FILE", tmp_path / "state.json")
+    monkeypatch.setattr("modules.caixa_som.MUSIC_DIR", tmp_path)
+    for filename in ("Bits.mp3", christmas.CHRISTMAS_TRACK):
+        (tmp_path / filename).write_bytes(b"fake audio")
     mixer = Mock()
     mixer.get_init.return_value = True
     mixer.music.get_busy.return_value = True
@@ -145,8 +151,7 @@ def seasonal_player(tmp_path, clock, monkeypatch):
 def test_seasonal_queue_random_direct_and_saved_state(seasonal_player, clock, monkeypatch):
     audio, mixer = seasonal_player
     track = christmas.CHRISTMAS_TRACK
-    assert "Estacao de Sinais.wav" in {p.name for p in audio.listar_musicas()}
-    assert "Linha do Horizonte.wav" in {p.name for p in audio.listar_musicas()}
+    assert {p.name for p in audio.listar_musicas()} == {"Bits.mp3"}
     audio.tocar_musica(track, transicao=False)
     mixer.music.load.assert_not_called()
     audio._refill_queue()
@@ -174,7 +179,7 @@ def test_seasonal_queue_random_direct_and_saved_state(seasonal_player, clock, mo
 
 def test_year_turn_cancels_pending_fade_and_preserves_active_track(seasonal_player, clock):
     audio, mixer = seasonal_player
-    normal = "Estacao de Sinais.wav"
+    normal = "Bits.mp3"
     audio.tocar_musica(normal, volume=0.32, transicao=False)
     pending = []
     audio.set_scheduler(lambda _, fn: pending.append(fn))
@@ -190,17 +195,27 @@ def test_year_turn_cancels_pending_fade_and_preserves_active_track(seasonal_play
     mixer.music.stop.assert_not_called()
 
 
-def test_all_ascii_states_have_original_loop_duration():
-    cats = load_ascii_animations("vibegotchi")
-    assert set(cats) == {"idle", "happy", "sick", "angry", "sad", "sleepy", "affectionate"}
-    for sizes in cats.values():
-        for size, (deadlines, frames) in sizes.items():
-            width, height = (38, 14) if size == "normal" else (24, 9)
-            assert deadlines[-1] == 3000
-            assert len(set(frames)) > 1
-            assert all(len(frame.splitlines()) == height for frame in frames)
-            assert all(len(line) == width for frame in frames for line in frame.splitlines())
+def test_pet_loads_actual_gifs_and_preserves_the_loop_duration():
+    for state in ("idle", "happy", "sick", "angry", "sad", "sleepy", "affectionate"):
+        deadlines, frames = load_gif(GifAnimation(state, id="test").path)
+        assert deadlines[-1] == 3000
+        assert len(frames) == 30
+        assert frames[0].mode == "RGB" and frames[0].size == (512, 288)
+        assert frames[0].tobytes() != frames[-1].tobytes()
     assert load_ascii_animations("christmas")["tree"]["normal"][0][-1] == 2560
+
+
+def test_removed_music_cannot_be_restored_as_selected(tmp_path, monkeypatch):
+    removed = {"Estacao de Sinais.wav", "Linha do Horizonte.wav", "Luzes na Neve.wav"}
+    assert all(not (MUSIC_DIR / name).exists() for name in removed)
+    state = tmp_path / "state.json"
+    monkeypatch.setattr("modules.caixa_som.MUSIC_STATE_FILE", state)
+    for name in removed:
+        monkeypatch.setattr(CaixaSom, "_instance", None)
+        save_json(state, {"musica_atual": name, "muted": True})
+        audio = CaixaSom()
+        assert audio.playback_status() == ("ViberOS.mp3", "muted")
+        assert load_json(state, {})["musica_atual"] == "ViberOS.mp3"
 
 
 def test_profile_setup_accepts_new_step():
@@ -218,12 +233,15 @@ def test_profile_setup_accepts_new_step():
 def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
     save_json(profile.USER_DATA_FILE, {"nome": "Tester"})
     save_json(pet_ui.SAVE, Vibegotchi("Pixel").para_dict())
-    normal = "Linha do Horizonte.wav"
+    normal = "Bits.mp3"
     playback = [normal, "playing"]
     for method in ("init", "garantir_playlist", "atualizar_playlist", "pausar_musica", "atualizar_disponibilidade_sazonal"):
         monkeypatch.setattr(caixa_som, method, lambda: None)
     monkeypatch.setattr(caixa_som, "playback_status", lambda: tuple(playback))
-    monkeypatch.setattr(caixa_som, "musicas", MUSIC_DIR)
+    for track in (normal, christmas.CHRISTMAS_TRACK):
+        (saves / track).write_bytes(b"test audio")
+    monkeypatch.setattr(caixa_som, "musicas", saves)
+    monkeypatch.setattr("modules.vibegotchi.gif_animation.native_image_widget", lambda: SixelImage)
 
     async def scenario():
         app = ViberOSApp("tester", "Tester")
@@ -235,10 +253,13 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
 
             await pilot.pause(0.2)
             island = app.screen.query_one("#dynamic-island")
-            assert "Linha do Horizonte" in island.render().plain
+            assert "Bits" in island.render().plain
             assert app.screen.query_one("#classic-command").region.y < 16
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            settings_row = next(i for i, line in enumerate(rows) if "[8] Configurações" in line)
+            assert "[9] Desligar sistema" in rows[settings_row + 1]
 
-            await main_command("9")
+            await main_command("8")
             themes = app.screen.query_one("#theme-choice", Select)
             themes.value = "crimson"
             app.screen.query_one("#profile-gender", Select).value = "male"
@@ -257,10 +278,18 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             await pilot.pause(0.1)
 
             await main_command("3")
-            animation = app.screen.query_one(AsciiAnimation)
-            assert animation.region.height == 9
-            rows = animation.render().plain.splitlines()
-            assert {len(row) for row in rows} == {24}
+            animation = app.screen.query_one(GifAnimation)
+            graphic = animation.query_one(SixelImage)
+            assert graphic.image.size == (512, 288)
+            assert any("\x1bP" in line.text for line in app.screen._compositor.render_strips())
+            still = graphic.image
+            settings.animations = True
+            await pilot.pause(0.25)
+            assert graphic.image is not still
+            open_gif = Mock(return_value=True)
+            monkeypatch.setattr("modules.vibegotchi.gif_animation.webbrowser.open", open_gif)
+            await pilot.press("g")
+            open_gif.assert_called_once_with(animation.path.resolve().as_uri())
             await pilot.press("enter")
             assert animation.state == "happy"
             await pilot.press("escape")
@@ -278,13 +307,21 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             await pilot.pause(0.15)
 
             await main_command("2")
-            option_ids = {option.id for option in app.screen.query_one(OptionList).options}
-            assert christmas.CHRISTMAS_TRACK in option_ids
+            library = app.screen.query_one(MusicLibraryWidget)
+            assert christmas.CHRISTMAS_TRACK in {track.name for track in library.musicas}
+            assert any("[01]  ▶  Bits" in line.text for line in app.screen._compositor.render_strips())
             clock.day = date(2027, 1, 1)
             await pilot.pause(0.6)
-            options = app.screen.query_one(OptionList).options
-            assert christmas.CHRISTMAS_TRACK not in {option.id for option in options}
+            assert christmas.CHRISTMAS_TRACK not in {track.name for track in library.musicas}
             await pilot.press("escape")
+            await pilot.pause(0.1)
+            shutdown = Mock()
+            monkeypatch.setattr(app, "request_shutdown", shutdown)
+            await main_command("9")
+            shutdown.assert_called_once()
+            shell = CommandProcessor("tester", "Tester")
+            assert shell.execute("8").launch == "settings"
+            assert shell.execute("9").shutdown
 
     asyncio.run(scenario())
 

@@ -9,8 +9,8 @@ O ViberOS inicia no **menu principal**. Digite o número do aplicativo e pressio
 - `5` — Conquistas
 - `6` — Vibash
 - `7` — Ajuda
-- `8` — Desligar
-- `9` — Configurações
+- `8` — Configurações
+- `9` — Desligar
 
 No **Vibash**, pressione `Q` com a linha vazia ou use `menu` para voltar ao menu principal.
 

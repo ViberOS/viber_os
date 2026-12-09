@@ -16,6 +16,7 @@ from textual.timer import Timer
 from textual.widgets import RichLog, Static
 
 from modules.caixa_som import caixa_som
+from modules.christmas import CHRISTMAS_TRACK
 from modules.core.logger import logger
 from modules.core.navigation import close_current_view
 from modules.ui.ascii_animation import AsciiAnimation
@@ -460,7 +461,10 @@ class ChristmasScreen(SecretScreen):
     def compose(self) -> ComposeResult:
         yield Static("Feliz Natal!", id="christmas-greeting")
         yield AsciiAnimation("christmas", "tree", compact_height=27)
-        yield Static("Faixa liberada no VibeMusic · Esc para voltar", id="christmas-track")
+        note = "Esc para voltar"
+        if (caixa_som.musicas / CHRISTMAS_TRACK).is_file():
+            note = "Faixa liberada no VibeMusic · Esc para voltar"
+        yield Static(note, id="christmas-track")
 
     def on_mount(self) -> None:
         from modules.achievements.main_achievements import desbloquear

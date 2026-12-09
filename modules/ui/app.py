@@ -5,7 +5,6 @@ from typing import Any
 
 from rich import box
 from rich.align import Align
-from rich.columns import Columns
 from rich.console import Group
 from rich.markdown import Markdown
 from rich.panel import Panel
@@ -27,6 +26,7 @@ from modules.shell.commands import CommandProcessor, CommandResult
 from modules.shell.vibash import VibashScreen
 from modules.ui.dynamic_island import DynamicIsland
 from modules.ui.themes import THEMES, valid_theme
+from modules.vibegotchi.main_vibegotchi import VibegotchiView
 
 
 APP_MENU = (
@@ -37,8 +37,8 @@ APP_MENU = (
     ("5", "Conquistas", "achievements"),
     ("6", "Vibash", "vibash"),
     ("7", "Ajuda", "help"),
-    ("8", "Desligar sistema", "shutdown"),
-    ("9", "Configurações", "settings"),
+    ("8", "Configurações", "settings"),
+    ("9", "Desligar sistema", "shutdown"),
 )
 
 
@@ -62,15 +62,19 @@ def render_main_header(display_name: str, accent: str, spacious: bool) -> Group:
     if not spacious:
         return Group(Text(f"ViberOS {VERSION} · {display_name}", justify="center", style=f"bold {accent}"))
     current_date, current_time = _local_datetime_label()
-    info = Text(f"{display_name} · {current_date} · {current_time} · v{VERSION}")
+    info = Panel(
+        Text(f"User: {display_name}  |  Date: {current_date}  |  Time: {current_time}  |  Version: {VERSION}"),
+        border_style=accent, box=box.SIMPLE_HEAD, expand=False,
+    )
     logo = Panel(Align.center(viberos_logo()), border_style=accent, box=box.DOUBLE)
-    return Group(Align.center(info), logo)
+    title = Text("Lista de Aplicativos", style=f"bold {accent}", justify="center")
+    return Group(Align.center(info), logo, title)
 
 
-def render_app_list(accent: str, wide: bool) -> Panel:
-    lines = [Text(f"{number}  {label}") for number, label, _ in APP_MENU]
-    content = Columns(lines, equal=True, padding=(0, 2)) if wide else Group(*lines)
-    return Panel(content, border_style=accent, title="Aplicativos")
+def render_app_list(accent: str, *, spacious: bool, spaced: bool) -> Panel:
+    separator = "\n\n" if spaced else "\n"
+    entries = Text(separator.join(f"[{number}] {label}" for number, label, _ in APP_MENU))
+    return Panel(entries, border_style=accent, title=None if spacious else "Lista de Aplicativos")
 
 
 class MainMenuScreen(Screen):
@@ -170,16 +174,20 @@ class MainMenuScreen(Screen):
 
     def _refresh_header(self) -> None:
         self.query_one("#classic-header", Static).update(
-            render_main_header(self.display_name, self.app.current_theme.primary,
-                               self.size.width >= 80 and self.size.height >= 27)
+            render_main_header(self.display_name, self.app.current_theme.primary, self._spacious_menu)
         )
         self._update_prompt()
 
     def _refresh_menu(self) -> None:
         self._refresh_header()
         self.query_one("#classic-apps", Static).update(
-            render_app_list(self.app.current_theme.primary, self.size.width >= 57)
+            render_app_list(self.app.current_theme.primary, spacious=self._spacious_menu,
+                            spaced=self.size.height >= 38)
         )
+
+    @property
+    def _spacious_menu(self) -> bool:
+        return self.size.width >= 70 and self.size.height >= 29
 
     def on_resize(self) -> None:
         if self.is_mounted:
@@ -225,15 +233,7 @@ class MainMenuScreen(Screen):
 
         # Mantém os atalhos numéricos do menu original e inclui o Vibash.
         direct = {
-            "1": "calendar",
-            "2": "music",
-            "3": "vibegotchi",
-            "4": "vibe_invaders",
-            "5": "achievements",
-            "6": "vibash",
-            "7": "help",
-            "8": "shutdown",
-            "9": "settings",
+            **{number: target for number, _, target in APP_MENU},
             "calendar": "calendar",
             "music": "music",
             "vibegotchi": "vibegotchi",
@@ -332,7 +332,6 @@ class AchievementsScreen(Screen):
 
 class VibegotchiScreen(Screen):
     def compose(self) -> ComposeResult:
-        from modules.vibegotchi.main_vibegotchi import VibegotchiView
         yield VibegotchiView()
 
 

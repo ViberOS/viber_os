@@ -67,6 +67,8 @@ class CaixaSom:
         # threads enquanto o terminal está em application mode.
         self._scheduler = None
         self._audio_retry_after = 0.0
+        if self._current_track != self._DEFAULT_TRACK and not (self.musicas / self._current_track).is_file():
+            self._reset_saved_track()
         self.atualizar_disponibilidade_sazonal()
 
     def init(self) -> None:
@@ -144,12 +146,15 @@ class CaixaSom:
                 mixer.music.stop()
             self._playing_track = None
         if self._is_christmas_track(self._current_track):
-            self._current_track = self._DEFAULT_TRACK
-            self._paused = False
-            try:
-                self._save_state()
-            except OSError:
-                logger.exception("Could not update saved seasonal music")
+            self._reset_saved_track()
+
+    def _reset_saved_track(self) -> None:
+        self._current_track = self._DEFAULT_TRACK
+        self._paused = False
+        try:
+            self._save_state()
+        except OSError:
+            logger.exception("Could not reset the saved music selection")
 
     def tocar_efeito(self, nome_efeito: str, volume: float = 1) -> None:
         if time.monotonic() < self._audio_retry_after:

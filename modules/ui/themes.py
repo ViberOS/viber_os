@@ -6,7 +6,7 @@ from textual.theme import Theme
 CLASSIC = "vibe-green"
 THEMES = (
     ("Viber Classic", Theme(CLASSIC, primary="#59ef9b", secondary="#89dcb2", accent="#7affbd",
-                            background="#060b08", surface="#122419", foreground="#e2f8e9")),
+                            background="#000000", surface="#001008", foreground="#e2f8e9")),
     ("Midnight", Theme("midnight", primary="#90bcff", secondary="#8bcfdd", accent="#c2d7ff",
                        background="#090e20", surface="#192641", foreground="#ebf2ff")),
     ("Cyberpunk", Theme("cyberpunk", primary="#f6a4f1", secondary="#c09bff", accent="#55ecf4",

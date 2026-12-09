@@ -9,9 +9,8 @@ O ViberOS combina uma interface TUI moderna construída com **Textual**, renderi
 ## ViberOS 1.3.0 — Christmas Update
 
 - Menu principal, Vibash e aplicativos continuam no mesmo runtime Textual. A Dynamic Island acompanha a reprodução e mostra conquistas em fila.
-- Abra `settings` ou escolha `9` para trocar o tema, editar a preferência de gênero e controlar as animações. Viber Classic, Midnight, Cyberpunk, Terminal Retro e Crimson ficam disponíveis durante todo o ano.
-- O VibeGotchi tem sete animações ASCII, três indicadores de cuidado e recuperação com remédio.
-- VibeMusic ganhou duas faixas permanentes e uma faixa associada ao segredo de dezembro.
+- Abra `settings` ou escolha `8` para trocar o tema, editar a preferência de gênero e controlar as animações. Viber Classic, Midnight, Cyberpunk, Terminal Retro e Crimson ficam disponíveis durante todo o ano.
+- O VibeGotchi tem sete GIFs originais, três indicadores de cuidado e recuperação com remédio.
 
 Veja o [changelog](CHANGELOG.md) para os detalhes da versão.
 
@@ -34,8 +33,8 @@ Menu clássico do ViberOS
     ├─ Conquistas
     ├─ Vibash
     ├─ Ajuda
-    ├─ Desligar
-    └─ Configurações
+    ├─ [8] Configurações
+    └─ [9] Desligar
 ```
 
 No primeiro acesso, o ViberOS solicita **idade, nome de usuário, preferência de gênero e senha** através de um wizard Textual. A senha é mascarada durante a digitação e armazenada localmente apenas em formato derivado por hash.
@@ -142,8 +141,6 @@ A playlist pode:
 - pausar quando um app assume sua própria trilha;
 - retomar a playlist do sistema ao retornar.
 
-As faixas permanentes **Estacao de Sinais** e **Linha do Horizonte** estão na biblioteca. Consulte os [créditos de áudio](medias/sons/CREDITS.md) para autoria e licenças.
-
 A maior parte da trilha atual foi criada especificamente para o projeto. A faixa principal temporária `ViberOS.mp3` ainda será substituída no futuro por uma composição autoral própria.
 
 ---
@@ -208,7 +205,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. Os arquivos ASCII já vêm prontos. Para regenerá-los a partir dos GIFs originais, instale Pillow e execute `python scripts/convert_gif_animations.py <pasta-dos-GIFs>`.
+Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. O VibeGotchi exibe os GIFs no Windows Terminal e em terminais que oferecem gráficos compatíveis. Use `G` na tela do pet para abrir o GIF original em um visualizador externo.
 
 A camada de interface atual usa **Textual 8.2.8 + Rich 15.0.0**. O Rich renderiza conteúdo dentro dos widgets Textual.
 

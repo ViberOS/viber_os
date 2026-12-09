@@ -76,7 +76,7 @@ class CommandProcessor:
         aliases = {
             "1": "calendar", "2": "music", "3": "vibegotchi",
             "4": "vibe_invaders", "5": "achievements", "6": "menu",
-            "7": "help", "8": "shutdown", "9": "settings", "conquistas": "achievements",
+            "7": "help", "8": "settings", "9": "shutdown", "conquistas": "achievements",
             "whoiam": "whoami",  # typo histórico mantido como alias
             "cd..": "cd",
         }

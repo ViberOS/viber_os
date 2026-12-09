@@ -12,7 +12,7 @@ from textual.widgets import Input, Static
 from modules.achievements.main_achievements import desbloquear
 from modules.core.navigation import close_current_view
 from modules.core.storage import load_json, save_json
-from modules.ui.ascii_animation import AsciiAnimation
+from modules.vibegotchi.gif_animation import GifAnimation
 from modules.vibegotchi.pet import Vibegotchi
 
 
@@ -81,7 +81,7 @@ class VibegotchiView(VerticalScroll):
             yield Static("Crie seu VibeGotchi para começar.", id="pet-create-hint")
             yield Input(placeholder="Nome do VibeGotchi", id="pet-name", max_length=32)
         yield Static(id="pet-title", markup=False)
-        yield AsciiAnimation("vibegotchi", "idle", id="pet-animation")
+        yield GifAnimation("idle", id="pet-animation")
         yield Static(id="pet-status", markup=False)
         yield Static(id="pet-action", markup=False)
         yield Static(id="pet-message", markup=False)
@@ -145,6 +145,9 @@ class VibegotchiView(VerticalScroll):
             self.selected = (self.selected + 1) % len(ACOES)
         elif key == "enter":
             self._execute_action()
+        elif key == "g":
+            if not self.query_one(GifAnimation).open_original():
+                self.message = "Não foi possível abrir o GIF no visualizador."
         else:
             return
         event.prevent_default()
@@ -186,7 +189,7 @@ class VibegotchiView(VerticalScroll):
             return
         mood = pet.expressao(self.reaction)
         self.query_one("#pet-title", Static).update(f"VibeGotchi · {pet.nome}")
-        self.query_one(AsciiAnimation).show_state(mood)
+        self.query_one(GifAnimation).show_state(mood)
         self.query_one("#pet-status", Static).update(
             f"Saciedade {pet.saciedade:g}  Energia {pet.energia:g}  Humor {pet.humor:g}"
         )
