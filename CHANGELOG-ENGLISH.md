@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Five live themes, an animation setting, and a local gender preference.
 - Seven original VibeGotchi GIF animations and two pet-care achievements.
 - A recurring December secret with an animated tree.
+- **Variable** and **Code Line** in the permanent VibeMusic library.
 
 ### Changed
 

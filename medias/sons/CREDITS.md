@@ -4,6 +4,8 @@
 
 As faixas autorais do projeto devem manter crédito do compositor no README/release final.
 
+- **Variable** e **Code Line** — faixas fornecidas por Matheus Avanzo para o ViberOS 1.3.0.
+
 ## Faixa temporária / terceiro
 
 - `musicas/ViberOS.mp3`: arquivo temporário informado no desenvolvimento como **"Sanctuary OS" — Duskq**. Antes de redistribuir publicamente, confirme os termos/licença de uso e mantenha o crédito apropriado. A intenção do projeto é substituir esta faixa por um tema original.

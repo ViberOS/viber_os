@@ -14,6 +14,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - Cinco temas selecionáveis em tempo real, controle de animações e preferência de gênero no perfil.
 - Sete estados animados do VibeGotchi com os GIFs originais e duas conquistas de cuidado.
 - Segredo recorrente de dezembro com árvore animada.
+- **Variable** e **Code Line** na biblioteca permanente do VibeMusic.
 
 ### Alterado
 
