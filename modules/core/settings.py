@@ -6,8 +6,8 @@ import math
 from modules.core.paths import SETTINGS_FILE
 from modules.core.storage import load_json, save_json
 
-VERSION = "1.2.1"
-KERNEL_VERSION = "Viberlinux 1.2.1"
+VERSION = "1.2.2"
+KERNEL_VERSION = "Viberlinux 1.2.2"
 
 
 @dataclass(slots=True)

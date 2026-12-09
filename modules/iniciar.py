@@ -28,10 +28,9 @@ def boot() -> None:
 def boas_vindas() -> None:
     """Splash pós-login em Textual e início da playlist do sistema."""
     try:
-        caixa_som.init()
-        caixa_som.tocar_musica(
-            "ViberOS.mp3", volume=0.5, loop=0, salvar_musica_atual=True
-        )
+        # Encerra a trilha temporária do boot sem trocar a seleção do usuário.
+        caixa_som.pausar_musica()
+        caixa_som.garantir_playlist()
     except Exception:
         logger.exception("Welcome music unavailable")
 

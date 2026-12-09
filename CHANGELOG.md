@@ -6,6 +6,18 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ---
 
+## [1.2.2] - Não publicada
+
+- Preserva uma cópia do perfil inválido antes de oferecer novo cadastro.
+- Preserva o mudo e a faixa escolhida ao entrar.
+- Mantém a seleção de música anterior se a próxima faixa falhar.
+- Corrige a escrita via `echo >` e `echo >>` no Vibash.
+- Tenta entregar recompensas musicais pendentes no próximo login.
+- Corrige nomes de pasta incompatíveis com Windows e trata falhas ao abrir a pasta do usuário.
+- Mostra um aviso quando o comando secreto indisponível é chamado.
+
+---
+
 ## [1.2.1] - 23-09-2026
 
 **Patch de Estabilidade** — atualização pequena de correções após a migração para Textual.

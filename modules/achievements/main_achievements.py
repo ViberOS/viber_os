@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import tempfile
 from pathlib import Path
 
 from art import text2art
@@ -48,18 +49,35 @@ def _save(desbloqueadas: set[str]) -> None:
 def _desbloquear_musica(arquivo: str) -> bool:
     origem = _CONQUISTAS_DIR / arquivo
     destino = _MUSICAS_DIR / arquivo
-    if not origem.exists():
+    if destino.is_file():
+        return False
+    if not origem.is_file():
         logger.warning("Achievement reward track missing: %s", arquivo)
         return False
-    if destino.exists():
-        return False
+    temporario = None
     try:
-        shutil.copy2(origem, destino)
+        with tempfile.NamedTemporaryFile(dir=destino.parent, suffix=".tmp", delete=False) as fd:
+            temporario = Path(fd.name)
+        shutil.copy2(origem, temporario)
+        temporario.replace(destino)
         logger.info("Achievement reward track unlocked: %s", arquivo)
         return True
     except OSError:
         logger.exception("Could not copy achievement reward track: %s", arquivo)
         return False
+    finally:
+        if temporario is not None:
+            try:
+                temporario.unlink(missing_ok=True)
+            except OSError:
+                logger.warning("Could not remove temporary achievement reward")
+
+
+def restaurar_recompensas_pendentes() -> None:
+    desbloqueadas = _load()
+    for achievement_id, _, _, musica in CONQUISTAS:
+        if musica and achievement_id in desbloqueadas:
+            _desbloquear_musica(musica)
 
 
 def desbloquear(achievement_id: str) -> bool:

@@ -213,7 +213,7 @@ class CommandProcessor:
         if command == "rick":
             return CommandResult(launch="rick", redraw=True)
         if command == "felou":
-            return CommandResult(launch="felou", redraw=True)
+            return CommandResult([self._warning("Este segredo está indisponível nesta versão.")])
         if command in {"dvd", "protect"}:
             return CommandResult(launch="dvd", redraw=True)
         if command in {"soldar", "kratos", "ares"}:
@@ -242,16 +242,17 @@ class CommandProcessor:
     def _echo(self, rest: list[str]) -> CommandResult:
         if not rest:
             return CommandResult([Text("")])
-        if ">" not in rest:
+        redirects = [i for i, token in enumerate(rest) if token in {">", ">>"}]
+        if not redirects:
             return CommandResult([Text(" ".join(rest))])
-        if rest.count(">") != 1:
-            return CommandResult([self._error("Redirecionamento inválido.")])
-        idx = rest.index(">")
-        if idx == 0 or idx != len(rest) - 2:
-            return CommandResult([self._error("Use: echo <texto> > <arquivo>")])
-        text = " ".join(rest[:idx])
+        if len(redirects) != 1 or redirects[0] != len(rest) - 2:
+            return CommandResult([self._error("Use: echo <texto> > <arquivo> ou echo <texto> >> <arquivo>")])
+        idx = redirects[0]
+        text = " ".join(rest[:idx]) + "\n"
         filename = rest[-1]
-        result = gerenciador_pastas.adicionar_arquivo_resultado(filename, text)
+        result = gerenciador_pastas.adicionar_arquivo_resultado(
+            filename, text, acrescentar=rest[idx] == ">>",
+        )
         return CommandResult([] if result.ok else [self._error(result.mensagem)])
 
     def _manual(self, target: str) -> Panel | None:
