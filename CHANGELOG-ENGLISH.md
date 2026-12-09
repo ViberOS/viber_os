@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [1.2.2] - Unreleased
+## [1.2.2] - 2026-12-09
 
 - Back up invalid profile data before offering to create a new profile.
 - Preserve the mute setting and selected track at sign-in.
