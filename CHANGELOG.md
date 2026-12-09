@@ -6,7 +6,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ---
 
-## [1.2.2] - Não publicada
+## [1.2.2] - 09-12-2026
 
 - Preserva uma cópia do perfil inválido antes de oferecer novo cadastro.
 - Preserva o mudo e a faixa escolhida ao entrar.
