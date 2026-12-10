@@ -2,18 +2,16 @@
 
 from bisect import bisect_right
 from functools import lru_cache
-from os import environ
 from pathlib import Path
-import sys
 from time import monotonic
 import webbrowser
 
 from PIL import Image, ImageSequence
 from textual.app import ComposeResult
 from textual.containers import Center
+from textual.widget import Widget
 from textual.widgets import Static
-from textual_image import renderable
-from textual_image.widget import Image as TerminalImage, SixelImage, TGPImage
+from textual_image.widget import HalfcellImage
 
 from modules.core.logger import logger
 from modules.core.paths import MEDIA_DIR
@@ -38,17 +36,6 @@ def load_gif(path: Path) -> tuple[tuple[int, ...], tuple[Image.Image, ...]]:
     return tuple(deadlines), tuple(frames)
 
 
-def native_image_widget() -> type[SixelImage] | type[TGPImage] | None:
-    if TerminalImage is SixelImage:
-        return SixelImage
-    if renderable.Image is renderable.TGPImage:
-        return TGPImage
-    # O ConPTY nem sempre repassa a resposta da consulta de gráficos.
-    if environ.get("WT_SESSION") and sys.__stdout__ and sys.__stdout__.isatty():
-        return SixelImage
-    return None
-
-
 class GifAnimation(Center):
     DEFAULT_CSS = """
     GifAnimation { width: 100%; height: auto; }
@@ -61,7 +48,7 @@ class GifAnimation(Center):
         self.state = state
         self._started = monotonic()
         self._shown = None
-        self._image = None
+        self._image = HalfcellImage(id="pet-graphic", on_error=self._image_error)
         self._failed = False
         self._last_height = None
 
@@ -70,17 +57,11 @@ class GifAnimation(Center):
         return _GIF_DIR / f"{self.state}.gif"
 
     def compose(self) -> ComposeResult:
-        widget = native_image_widget()
-        if widget:
-            self._image = widget(id="pet-graphic", on_error=self._image_error)
-            yield self._image
-        else:
-            yield Static("Pressione G para abrir o GIF original.", id="gif-help")
+        yield self._image
 
     def on_mount(self) -> None:
-        if self._image is not None:
-            self._display_frame()
-            self.set_interval(0.04, self._display_frame)
+        self._display_frame()
+        self.set_interval(0.04, self._display_frame)
 
     def _image_error(self, error: Exception) -> Static:
         self._failed = True
@@ -94,10 +75,11 @@ class GifAnimation(Center):
             self._display_frame()
 
     def _display_frame(self) -> None:
-        if self._image is None or self._failed or not self.display or self.screen is not self.app.screen:
+        if self._failed or not self.display or self.screen is not self.app.screen:
             return
-        bounds = self.screen.size
-        height = max(3, min(22, (bounds.width - 4) // 4, bounds.height - 9))
+        parent = self.parent
+        bounds = parent.content_size if isinstance(parent, Widget) else self.screen.size
+        height = max(3, min(28, (bounds.width - 2) // 4, bounds.height - 5))
         if self._last_height != height:
             self._image.styles.height = height
             self._last_height = height

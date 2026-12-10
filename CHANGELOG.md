@@ -20,6 +20,8 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 - VibeGotchi usa saciedade, energia e humor para doença e recuperação. O histórico de Transcendência e os dados válidos de saves anteriores são preservados.
 - Menu principal e VibeMusic usam o visual clássico. Configurações ocupa o atalho 8 e Desligar fecha o menu no atalho 9.
+- O menu principal aceita setas e Enter, além dos comandos e atalhos numéricos.
+- O VibeGotchi mostra a animação em blocos coloridos, inclusive em terminais sem suporte a Sixel.
 - O menu principal inicia diretamente no Textual. A seleção de faixas só é salva após a reprodução começar.
 
 ## [1.2.2] - Não publicada

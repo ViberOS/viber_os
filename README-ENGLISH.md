@@ -202,7 +202,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. VibeGotchi displays its GIFs in Windows Terminal and other terminals with compatible graphics. Press `G` on the pet screen to open the original GIF in an external viewer.
+Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. VibeGotchi displays pixels from its GIFs using colored terminal blocks. Press `G` on the pet screen to open the original GIF in an external viewer.
 
 The current UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich renders content inside Textual widgets.
 

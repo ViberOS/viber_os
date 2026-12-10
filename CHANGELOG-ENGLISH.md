@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Fullness, energy, and mood govern VibeGotchi illness and recovery. Existing saves and the retired Transcendence achievement remain accessible.
 - The main menu and VibeMusic use the classic layouts. Settings uses shortcut 8 and Shutdown uses shortcut 9, the final menu item.
+- Arrow keys and Enter work in the main menu alongside commands and number shortcuts.
+- VibeGotchi displays its animation using colored blocks, including in terminals without Sixel support.
 - The main menu opens directly in Textual. Track selection is saved once playback begins.
 
 ## [1.2.2] - Unreleased

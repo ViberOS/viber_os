@@ -193,11 +193,11 @@ class VibegotchiView(VerticalScroll):
         self.query_one("#pet-status", Static).update(
             f"Saciedade {pet.saciedade:g}  Energia {pet.energia:g}  Humor {pet.humor:g}"
         )
-        self.query_one("#pet-action", Static).update(f"← →  {ACOES[self.selected]}  ·  Enter")
+        self.query_one("#pet-action", Static).update(f"↑ ↓  {ACOES[self.selected]}  ·  Enter")
         message = self.message
         if pet.doente:
             message = message if self.selected == ACOES.index("Medicar") and message else "Doente · cuide do pet e depois medique"
-        self.query_one("#pet-message", Static).update(message or "Esc para voltar")
+        self.query_one("#pet-message", Static).update(message or "G abre o GIF · Esc volta")
 
 
 class VibegotchiApp(App[None]):

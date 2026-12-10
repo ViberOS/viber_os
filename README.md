@@ -205,7 +205,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. O VibeGotchi exibe os GIFs no Windows Terminal e em terminais que oferecem gráficos compatíveis. Use `G` na tela do pet para abrir o GIF original em um visualizador externo.
+Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. O VibeGotchi mostra os pixels dos GIFs com blocos coloridos do terminal. Use `G` na tela do pet para abrir o GIF original em um visualizador externo.
 
 A camada de interface atual usa **Textual 8.2.8 + Rich 15.0.0**. O Rich renderiza conteúdo dentro dos widgets Textual.
 

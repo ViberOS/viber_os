@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 from textual.widgets import Input, Select, Switch
-from textual_image.widget import SixelImage
+from textual_image.widget import HalfcellImage
 
 from modules import christmas
 from modules.achievements import main_achievements as achievements
@@ -243,7 +243,6 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
     for track in (normal, christmas.CHRISTMAS_TRACK):
         (saves / track).write_bytes(b"test audio")
     monkeypatch.setattr(caixa_som, "musicas", saves)
-    monkeypatch.setattr("modules.vibegotchi.gif_animation.native_image_widget", lambda: SixelImage)
 
     async def scenario():
         app = ViberOSApp("tester", "Tester")
@@ -261,7 +260,14 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             settings_row = next(i for i, line in enumerate(rows) if "[8] Configurações" in line)
             assert "[9] Desligar sistema" in rows[settings_row + 1]
 
-            await main_command("8")
+            await pilot.press("up")
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("▶ [9] Desligar sistema" in row for row in rows)
+            await pilot.press(*(["down"] * 8))
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("▶ [8] Configurações" in row for row in rows)
+            await pilot.press("enter")
+            await pilot.pause(0.2)
             themes = app.screen.query_one("#theme-choice", Select)
             themes.value = "crimson"
             app.screen.query_one("#profile-gender", Select).value = "male"
@@ -281,9 +287,10 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
 
             await main_command("3")
             animation = app.screen.query_one(GifAnimation)
-            graphic = animation.query_one(SixelImage)
+            graphic = animation.query_one(HalfcellImage)
             assert graphic.image.size == (512, 288)
-            assert any("\x1bP" in line.text for line in app.screen._compositor.render_strips())
+            graphic_rows = app.screen._compositor.render_strips()[graphic.region.y:graphic.region.bottom]
+            assert any("▄" in line.text or "▀" in line.text for line in graphic_rows)
             still = graphic.image
             settings.animations = True
             await pilot.pause(0.25)
@@ -292,7 +299,7 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             monkeypatch.setattr("modules.vibegotchi.gif_animation.webbrowser.open", open_gif)
             await pilot.press("g")
             open_gif.assert_called_once_with(animation.path.resolve().as_uri())
-            await pilot.press("enter")
+            await pilot.press("down", "enter")
             assert animation.state == "happy"
             await pilot.press("escape")
             await pilot.pause(0.1)

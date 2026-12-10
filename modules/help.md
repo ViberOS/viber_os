@@ -1,6 +1,6 @@
 # ViberOS 1.3.0 — Ajuda rápida
 
-O ViberOS inicia no **menu principal**. Digite o número do aplicativo e pressione `Enter`.
+O ViberOS inicia no **menu principal**. Use `↑` e `↓` para selecionar um item e `Enter` para abrir. Você também pode digitar o número do item ou um comando.
 
 - `1` — Calendário
 - `2` — Biblioteca de músicas

@@ -13,6 +13,7 @@ from textual import on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
+from textual.events import Key
 from textual.screen import Screen
 from textual.widgets import Input, RichLog, Static
 
@@ -71,10 +72,19 @@ def render_main_header(display_name: str, accent: str, spacious: bool) -> Group:
     return Group(Align.center(info), logo, title)
 
 
-def render_app_list(accent: str, *, spacious: bool, spaced: bool) -> Panel:
+def render_app_list(accent: str, *, spacious: bool, spaced: bool, selected: int | None) -> Panel:
     separator = "\n\n" if spaced else "\n"
-    entries = Text(separator.join(f"[{number}] {label}" for number, label, _ in APP_MENU))
-    return Panel(entries, border_style=accent, title=None if spacious else "Lista de Aplicativos")
+    entries = Text()
+    for index, (number, label, _) in enumerate(APP_MENU):
+        if index:
+            entries.append(separator)
+        row = f"[{number}] {label}"
+        if index == selected:
+            entries.append(f"▶ {row}", style=f"bold {accent}")
+        else:
+            entries.append(f"  {row}")
+    return Panel(entries, border_style=accent, title=None if spacious else "Lista de Aplicativos",
+                 subtitle="↑ ↓ selecionar · Enter abrir")
 
 
 class MainMenuScreen(Screen):
@@ -145,6 +155,7 @@ class MainMenuScreen(Screen):
         self.display_name = display_name
         self.processor = CommandProcessor(username, display_name)
         self.pending_delete: str | None = None
+        self._selected_app: int | None = None
 
     def compose(self) -> ComposeResult:
         yield Static(id="classic-header")
@@ -180,10 +191,28 @@ class MainMenuScreen(Screen):
 
     def _refresh_menu(self) -> None:
         self._refresh_header()
+        self._refresh_app_list()
+
+    def _refresh_app_list(self) -> None:
         self.query_one("#classic-apps", Static).update(
             render_app_list(self.app.current_theme.primary, spacious=self._spacious_menu,
-                            spaced=self.size.height >= 38)
+                            spaced=self.size.height >= 38, selected=self._selected_app)
         )
+
+    def on_key(self, event: Key) -> None:
+        if event.key not in {"up", "down"} or self.pending_delete:
+            return
+        command = self.query_one("#classic-command", Input)
+        if not command.has_focus or command.value.strip():
+            return
+        if self._selected_app is None:
+            self._selected_app = 0 if event.key == "down" else len(APP_MENU) - 1
+        else:
+            step = 1 if event.key == "down" else -1
+            self._selected_app = (self._selected_app + step) % len(APP_MENU)
+        event.prevent_default()
+        event.stop()
+        self._refresh_app_list()
 
     @property
     def _spacious_menu(self) -> bool:
@@ -229,6 +258,8 @@ class MainMenuScreen(Screen):
             return
 
         if not raw:
+            if self._selected_app is not None:
+                self._activate_menu_item(APP_MENU[self._selected_app][2])
             return
 
         # Mantém os atalhos numéricos do menu original e inclui o Vibash.
@@ -241,26 +272,15 @@ class MainMenuScreen(Screen):
             "achievements": "achievements",
             "conquistas": "achievements",
             "vibash": "vibash",
+            "help": "help",
+            "shutdown": "shutdown",
             # aliases antigos durante a transição de nome
             "vibershell": "vibash",
             "shell": "vibash",
         }
         key = raw.lower()
         if key in direct:
-            target = direct[key]
-            if target == "help":
-                self._show_help()
-            elif target == "shutdown":
-                self.app.request_shutdown()
-            else:
-                self.app.open_module(target)
-            return
-
-        if key == "help":
-            self._show_help()
-            return
-        if key == "shutdown":
-            self.app.request_shutdown()
+            self._activate_menu_item(direct[key])
             return
 
         # O menu clássico continua aceitando os comandos antigos; Vibash é
@@ -273,6 +293,14 @@ class MainMenuScreen(Screen):
         self._update_prompt()
         if not view_changed:
             event.input.focus()
+
+    def _activate_menu_item(self, target: str) -> None:
+        if target == "help":
+            self._show_help()
+        elif target == "shutdown":
+            self.app.request_shutdown()
+        else:
+            self.app.open_module(target)
 
     def _show_help(self) -> None:
         try:
