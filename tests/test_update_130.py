@@ -351,6 +351,12 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             assert app.screen.query_one("#pet-action-1").has_class("selected")
             rows = [line.text for line in app.screen._compositor.render_strips()]
             assert all(any(action in line for line in rows) for action in pet_ui.ACOES)
+            await pilot.press("down", "down", "enter")
+            assert animation.state == "affectionate"
+            _, frames = load_gif(animation.path)
+            # Durante o carinho, os corações claros sobem acima das orelhas.
+            above_ears = frames[12].convert("L").crop((0, 0, frames[12].width, 40))
+            assert above_ears.getextrema()[1] >= 200
             await pilot.resize_terminal(100, 38)
             await pilot.pause(0.2)
             assert graphic.region.width == 32 and graphic.region.height == 9
