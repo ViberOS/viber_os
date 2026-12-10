@@ -7,13 +7,18 @@ from pathlib import Path
 from sys import platform
 from time import monotonic
 
-from PIL import Image, ImageFilter, ImageSequence
+from PIL import Image, ImageFilter, ImageOps, ImageSequence
 from rich.color import Color
+from rich.control import Control
+from rich.segment import ControlType, Segment
 from rich.style import Style
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Center
+from textual.geometry import Region
+from textual.strip import Strip
 from textual.widgets import Static
+from textual_image._sixel import image_to_sixels
 from textual_image.widget import HalfcellImage, Image as TerminalImage, SixelImage, get_cell_size
 
 from modules.core.logger import logger
@@ -94,6 +99,41 @@ def _render_blocks(image: Image.Image, width: int, height: int, subdivisions: in
     return rendered
 
 
+class _SixelOverlay(Static):
+    """Desenha o Sixel por cima dos blocos que servem de fallback."""
+
+    _sixels = ""
+    _encoding_failed = False
+
+    def set_pixels(self, frame: Image.Image, size: tuple[int, int]) -> None:
+        if self._encoding_failed:
+            return
+        try:
+            pixels = ImageOps.pad(frame, size, Image.Resampling.NEAREST, color="black")
+            self._sixels = image_to_sixels(pixels)
+        except (OSError, ValueError) as error:
+            self._sixels = ""
+            self._encoding_failed = True
+            logger.warning("Could not encode the VibeGotchi Sixel frame: %s", error)
+
+    def render_lines(self, crop: Region) -> list[Strip]:
+        lines = super().render_lines(crop)
+        if not lines or not self._sixels or not self.screen.is_active or crop != self.size.region:
+            return lines
+
+        # O terminal pode apagar pixels ao escrever texto sobre eles. Envie a
+        # imagem depois da última linha de blocos e retome daí o desenho da tela.
+        region = self.region
+        segments = [
+            *lines[-1],
+            Control.move_to(region.x, region.y).segment,
+            Segment(self._sixels, control=((ControlType.CURSOR_FORWARD, 0),)),
+            Control.move_to(region.right, region.bottom - 1).segment,
+        ]
+        lines[-1] = Strip(segments, cell_length=crop.width)
+        return lines
+
+
 class GifAnimation(Center):
     DEFAULT_CSS = """
     GifAnimation { width: 100%; height: auto; }
@@ -105,14 +145,15 @@ class GifAnimation(Center):
         self.state = state
         self._started = monotonic()
         self._shown = None
-        # No Windows/ConPTY, a detecção de Sixel pode passar mesmo quando a
-        # imagem não é desenhada. Use o renderizador de células nesse caminho.
+        # No Windows, a resposta ao teste de Sixel não garante que o painel
+        # mostre o gráfico. Os blocos continuam presentes sob a imagem nativa.
         windows_terminal = bool(environ.get("WT_SESSION"))
         self._subdivisions = 3 if windows_terminal else 2 if platform == "win32" else 0
         self._native = TerminalImage is SixelImage and not self._subdivisions
         self._image: Static | SixelImage | HalfcellImage
         if self._subdivisions:
-            self._image = Static(id="pet-graphic", markup=False)
+            block_widget = _SixelOverlay if windows_terminal and TerminalImage is SixelImage else Static
+            self._image = block_widget(id="pet-graphic", markup=False)
         else:
             image_widget = SixelImage if self._native else HalfcellImage
             self._image = image_widget(id="pet-graphic", on_error=self._image_error)
@@ -176,6 +217,8 @@ class GifAnimation(Center):
         frame = (self.state, index, width, height)
         if frame != self._shown:
             if isinstance(self._image, Static):
+                if isinstance(self._image, _SixelOverlay):
+                    self._image.set_pixels(image, (width * cells.width, height * cells.height))
                 self._image.update(_render_blocks(image, width, height, self._subdivisions))
             elif self._native:
                 size = (width * cells.width, height * cells.height)

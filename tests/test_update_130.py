@@ -11,6 +11,7 @@ from unittest.mock import Mock
 import pytest
 from PIL import Image
 from rich.console import Console
+from textual.geometry import Region
 from textual.widgets import Input, Select, Static, Switch
 from textual_image.widget import SixelImage, get_cell_size
 
@@ -342,8 +343,37 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
                 assert (graphic.region.width, graphic.region.height) == (32, 9)
                 assert any(0x1FB00 <= ord(char) <= 0x1FB3B for char in graphic.render().plain)
                 assert not app.screen.query(SixelImage)
+
+                console = Console(force_terminal=True, color_system="truecolor")
+                compositor = app.screen._compositor
+                cells = get_cell_size()
+                raster = f'\x1bP0;0;0q"1;1;{32 * cells.width};{9 * cells.height}'
+                full_output = compositor.render_full_update().render_segments(console)
+                before_image, after_image = full_output.split(raster, 1)
+                assert any(0x1FB00 <= ord(char) <= 0x1FB3B for char in before_image)
+                assert "Saciedade" in after_image
+                graphic.refresh()
+                compositor.update_widgets({graphic})
+                partial_output = compositor.render_partial_update().render_segments(console)
+                assert raster in partial_output
+
+                clipped = graphic.render_lines(Region(0, 1, 32, 8))
+                assert raster not in "".join(row.render(console) for row in clipped)
+
+                with monkeypatch.context() as encoder:
+                    encoder.setattr(
+                        "modules.vibegotchi.gif_animation.image_to_sixels",
+                        Mock(side_effect=OSError("Sixel indisponível")),
+                    )
+                    app.screen.query_one(GifAnimation).show_state("sick")
+                    fallback_output = compositor.render_full_update().render_segments(console)
+                    assert raster not in fallback_output
+                    assert any(0x1FB00 <= ord(char) <= 0x1FB3B for char in fallback_output)
+
                 await pilot.press("escape")
                 await pilot.pause(0.1)
+                menu_output = app.screen._compositor.render_full_update().render_segments(console)
+                assert raster not in menu_output
 
             with monkeypatch.context() as native:
                 native.setattr("modules.vibegotchi.gif_animation.platform", "linux")
