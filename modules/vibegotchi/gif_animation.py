@@ -170,7 +170,9 @@ class GifAnimation(Center):
 
     def on_mount(self) -> None:
         self._display_frame()
-        self.set_interval(0.04, self._display_frame)
+        # Os GIFs atuais têm quadros de 100 ms. Verificar a cada 25 ms
+        # evita alternar entre 80 e 120 ms por causa do intervalo do timer.
+        self.set_interval(0.025, self._display_frame)
 
     def _image_error(self, error: Exception) -> Static | HalfcellImage:
         logger.warning("Could not display the VibeGotchi GIF: %s", error)
