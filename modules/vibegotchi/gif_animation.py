@@ -145,14 +145,15 @@ class GifAnimation(Center):
         self.state = state
         self._started = monotonic()
         self._shown = None
-        # No Windows, a resposta ao teste de Sixel não garante que o painel
-        # mostre o gráfico. Os blocos continuam presentes sob a imagem nativa.
+        # WT_SESSION ajuda a escolher os blocos disponíveis. A capacidade de
+        # enviar Sixel vem da consulta ao próprio terminal.
         windows_terminal = bool(environ.get("WT_SESSION"))
+        sixel_supported = TerminalImage is SixelImage
         self._subdivisions = 3 if windows_terminal else 2 if platform == "win32" else 0
-        self._native = TerminalImage is SixelImage and not self._subdivisions
+        self._native = sixel_supported and not self._subdivisions
         self._image: Static | SixelImage | HalfcellImage
         if self._subdivisions:
-            block_widget = _SixelOverlay if windows_terminal and TerminalImage is SixelImage else Static
+            block_widget = _SixelOverlay if sixel_supported else Static
             self._image = block_widget(id="pet-graphic", markup=False)
         else:
             image_widget = SixelImage if self._native else HalfcellImage

@@ -11,9 +11,10 @@ from unittest.mock import Mock
 import pytest
 from PIL import Image
 from rich.console import Console
+from textual.app import App
 from textual.geometry import Region
 from textual.widgets import Input, Select, Static, Switch
-from textual_image.widget import SixelImage, get_cell_size
+from textual_image.widget import HalfcellImage, SixelImage, get_cell_size
 
 from modules import christmas
 from modules.achievements import main_achievements as achievements
@@ -224,6 +225,29 @@ def test_pet_blocks_keep_thin_edges_without_drawing_background_noise(subdivision
     assert min(rendered.get_style_at_offset(console, 7).color.triplet) >= 226
 
 
+def test_pet_sends_sixel_on_windows_without_the_terminal_session_marker(monkeypatch):
+    monkeypatch.setattr("modules.vibegotchi.gif_animation.platform", "win32")
+    monkeypatch.setattr("modules.vibegotchi.gif_animation.TerminalImage", SixelImage)
+    monkeypatch.delenv("WT_SESSION", raising=False)
+
+    class PetGraphicsApp(App):
+        def compose(self):
+            yield GifAnimation("happy", id="pet-animation")
+
+    async def scenario():
+        app = PetGraphicsApp()
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.1)
+            graphic = app.screen.query_one("#pet-graphic", Static)
+            assert (graphic.region.width, graphic.region.height) == (32, 9)
+            console = Console(force_terminal=True, color_system="truecolor")
+            output = app.screen._compositor.render_full_update().render_segments(console)
+            before_image, _ = output.split("\x1bP0;0;0q", 1)
+            assert any(char in "▘▝▖▗▚▞" for char in before_image)
+
+    asyncio.run(scenario())
+
+
 def test_removed_music_cannot_be_restored_as_selected(tmp_path, monkeypatch):
     removed = {"Estacao de Sinais.wav", "Linha do Horizonte.wav", "Luzes na Neve.wav"}
     assert all(not (MUSIC_DIR / name).exists() for name in removed)
@@ -304,7 +328,7 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
 
             with monkeypatch.context() as windows:
                 windows.setattr("modules.vibegotchi.gif_animation.platform", "win32")
-                windows.setattr("modules.vibegotchi.gif_animation.TerminalImage", SixelImage)
+                windows.setattr("modules.vibegotchi.gif_animation.TerminalImage", HalfcellImage)
                 windows.delenv("WT_SESSION", raising=False)
                 await main_command("3")
             animation = app.screen.query_one(GifAnimation)
@@ -312,6 +336,7 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             assert 0 < graphic.region.width <= 32 and 0 < graphic.region.height <= 9
             graphic_rows = app.screen._compositor.render_strips()[graphic.region.y:graphic.region.bottom]
             assert any(any(char in "▘▝▖▗▚▞" for char in line.text) for line in graphic_rows)
+            assert all("\x1bP" not in line.text for line in graphic_rows)
             still = animation._shown
             settings.animations = True
             await pilot.pause(0.25)
