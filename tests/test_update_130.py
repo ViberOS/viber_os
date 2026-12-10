@@ -9,6 +9,8 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from PIL import Image
+from rich.console import Console
 from textual.widgets import Input, Select, Static, Switch
 from textual_image.widget import SixelImage, get_cell_size
 
@@ -26,7 +28,7 @@ from modules.ui.ascii_animation import AsciiAnimation, load_ascii_animations
 from modules.ui.lifecycle import UserSetupApp
 from modules.space_invader.widget import VibeInvadersWidget
 from modules.vibegotchi import main_vibegotchi as pet_ui
-from modules.vibegotchi.gif_animation import GifAnimation, load_gif
+from modules.vibegotchi.gif_animation import GifAnimation, _render_blocks, load_gif
 from modules.vibegotchi.pet import Vibegotchi
 
 
@@ -205,6 +207,20 @@ def test_pet_loads_actual_gifs_and_preserves_the_loop_duration():
     tree = load_ascii_animations("christmas")["tree"]
     assert "113x56" in tree
     assert all(deadlines[-1] == 2560 for deadlines, _ in tree.values())
+
+
+@pytest.mark.parametrize("subdivisions", [2, 3])
+def test_pet_blocks_keep_thin_edges_without_drawing_background_noise(subdivisions):
+    frame = Image.new("RGB", (8, 3 * subdivisions), (9, 7, 5))
+    frame.putpixel((1, 1), (11, 10, 9))
+    for row in range(subdivisions, frame.height):
+        frame.putpixel((4, row), (226, 226, 226))
+
+    rendered = _render_blocks(frame, 4, 3, subdivisions)
+    assert rendered.plain.splitlines() == ["    ", "  ▌ ", "  ▌ "]
+    console = Console()
+    assert rendered.get_style_at_offset(console, 0).bgcolor.triplet == (0, 0, 0)
+    assert min(rendered.get_style_at_offset(console, 7).color.triplet) >= 226
 
 
 def test_removed_music_cannot_be_restored_as_selected(tmp_path, monkeypatch):

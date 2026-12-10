@@ -7,7 +7,7 @@ from pathlib import Path
 from sys import platform
 from time import monotonic
 
-from PIL import Image, ImageSequence
+from PIL import Image, ImageFilter, ImageSequence
 from rich.color import Color
 from rich.style import Style
 from rich.text import Text
@@ -24,6 +24,12 @@ from modules.core.settings import settings
 _GIF_DIR = MEDIA_DIR / "vibegotchi"
 _MAX_COLUMNS = 32
 _MAX_ROWS = 9
+# Os GIFs têm ruído perto do preto. Use o mesmo ponto de preto em todos os frames.
+_GIF_BLACK_LEVEL = 12
+_GIF_TONE_CURVE = tuple(
+    round(max(0, value - _GIF_BLACK_LEVEL) * 255 / (255 - _GIF_BLACK_LEVEL))
+    for value in range(256)
+) * 3
 _QUADRANTS = (" ", "▘", "▝", "▀", "▖", "▌", "▞", "▛", "▗", "▚", "▐", "▜", "▄", "▙", "▟", "█")
 # Os sextantes Unicode são ordenados pela máscara dos seis subpixels,
 # exceto os quatro desenhos que já existiam entre os elementos de bloco.
@@ -57,7 +63,10 @@ def _average_color(pixels: list[tuple[int, int, int]]) -> Color:
 def _render_blocks(image: Image.Image, width: int, height: int, subdivisions: int) -> Text:
     """Mostra o raster com duas cores e quatro ou seis subpixels por célula."""
     glyphs = _SEXTANT_GLYPHS if subdivisions == 3 else _QUADRANTS
-    raster = image.resize((width * 2, height * subdivisions), Image.Resampling.BOX).load()
+    sampled = image.resize((width * 2, height * subdivisions), Image.Resampling.LANCZOS)
+    # Recupere o contraste dos traços finos na resolução real do terminal.
+    sharpened = sampled.filter(ImageFilter.UnsharpMask(radius=0.8, percent=100, threshold=8))
+    raster = sharpened.point(_GIF_TONE_CURVE).load()
     assert raster is not None
     rendered = Text(no_wrap=True)
     for row in range(height):
