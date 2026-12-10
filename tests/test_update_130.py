@@ -469,6 +469,9 @@ def test_textual_island_queues_rare_alerts_and_survives_navigation(saves, monkey
     for method in ("init", "garantir_playlist", "atualizar_playlist", "pausar_musica", "tocar_musica"):
         monkeypatch.setattr(caixa_som, method, lambda *args, **kwargs: None)
     monkeypatch.setattr(caixa_som, "playback_status", lambda: (None, "stopped"))
+    monkeypatch.setattr("modules.space_invader.widget.load_style", lambda: "retro")
+    save_style = Mock()
+    monkeypatch.setattr("modules.space_invader.widget.save_style", save_style)
     assert achievements.desbloquear("vg_nomeado")
     assert achievements.desbloquear("pet_perfect_care")
 
@@ -496,14 +499,37 @@ def test_textual_island_queues_rare_alerts_and_survives_navigation(saves, monkey
             await pilot.pause(0.2)
             assert app.screen.query_one("#dynamic-island")
             await pilot.press("escape")
-            await pilot.resize_terminal(42, 16)
+            await pilot.resize_terminal(43, 25)
             app.open_module("vibe_invaders")
             await pilot.pause(0.25)
             game = app.screen.query_one(VibeInvadersWidget)
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("Vibe Invaders" in row for row in rows)
             await pilot.press("enter")
             assert game._viber_state == "menu" and game._viber_resize_hint
-            await pilot.resize_terminal(88, 34)
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("44×24" in row for row in rows)
+
+            await pilot.resize_terminal(44, 24)
             await pilot.pause(0.15)
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("Vibe Invaders" in row for row in rows)
+
+            island_height = app.screen.query_one("#dynamic-island").size.height
+            await pilot.resize_terminal(44, 24 + island_height)
+            await pilot.pause(0.15)
+            assert (game.size.width, game.size.height) == (44, 24)
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("v1.2" in row for row in rows)
+            assert any("Voltar ao ViberOS" in row for row in rows)
+            assert all("Aumente a área" not in row for row in rows)
+            await pilot.press("down", "right")
+            assert game._viber_style == "vibe"
+            await pilot.pause(0.1)
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert any("VIBE (Hard)" in row for row in rows)
+            save_style.assert_called_once_with("vibe")
+            await pilot.press("left", "up")
             await pilot.press("enter")
             assert game._viber_state == "game"
             await pilot.press("escape")

@@ -176,8 +176,8 @@ class VibeInvadersWidget(Widget):
 
     def render(self) -> RenderResult:
         if self._viber_state == "menu":
-            compact = self.size.width < 64 or self.size.height < 30
-            message = self._resize_message() if self._viber_resize_hint and not self._arena_fits() else ""
+            compact = not self._arena_fits()
+            message = self._resize_message() if self._viber_resize_hint and compact else ""
             return draw_menu(self._viber_style, self._viber_menu_selected, compact=compact, message=message)
 
         elif self._viber_state == "game":
