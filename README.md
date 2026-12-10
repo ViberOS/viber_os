@@ -205,7 +205,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. O painel do VibeGotchi exibe os GIFs originais em até 32×9 células. A imagem usa Sixel quando o terminal confirma suporte ou blocos coloridos nos demais terminais.
+Os testes cobrem dados persistidos, áudio, datas do evento, colisões do jogo e navegação Textual. O painel do VibeGotchi exibe os GIFs originais em até 32×9 células. No Windows, blocos coloridos evitam quadros em branco. No Windows Terminal, eles representam até seis pontos de imagem por célula. Em outros ambientes, a imagem pode usar Sixel quando o terminal confirma suporte.
 
 A camada de interface atual usa **Textual 8.2.8 + Rich 15.0.0**. O Rich renderiza conteúdo dentro dos widgets Textual.
 

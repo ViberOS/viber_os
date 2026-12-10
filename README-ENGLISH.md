@@ -202,7 +202,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. The VibeGotchi panel displays the original GIFs in up to 32×9 cells. The image uses Sixel when the terminal confirms support or colored blocks on other terminals.
+Regression tests cover saved data, audio, seasonal dates, game collisions, and Textual navigation. The VibeGotchi panel displays the original GIFs in up to 32×9 cells. On Windows, colored blocks prevent blank frames. In Windows Terminal, each cell represents up to six image samples. In other environments, the image can use Sixel when the terminal confirms support.
 
 The current UI layer uses **Textual 8.2.8 + Rich 15.0.0**. Rich renders content inside Textual widgets.
 

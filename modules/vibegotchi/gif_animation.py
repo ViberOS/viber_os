@@ -2,10 +2,15 @@
 
 from bisect import bisect_right
 from functools import lru_cache
+from os import environ
 from pathlib import Path
+from sys import platform
 from time import monotonic
 
 from PIL import Image, ImageSequence
+from rich.color import Color
+from rich.style import Style
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Center
 from textual.widgets import Static
@@ -19,6 +24,14 @@ from modules.core.settings import settings
 _GIF_DIR = MEDIA_DIR / "vibegotchi"
 _MAX_COLUMNS = 32
 _MAX_ROWS = 9
+_QUADRANTS = (" ", "▘", "▝", "▀", "▖", "▌", "▞", "▛", "▗", "▚", "▐", "▜", "▄", "▙", "▟", "█")
+# Os sextantes Unicode são ordenados pela máscara dos seis subpixels,
+# exceto os quatro desenhos que já existiam entre os elementos de bloco.
+_SEXTANT_GLYPHS = {0: " ", 21: "▌", 42: "▐", 63: "█"}
+_SEXTANT_GLYPHS.update(
+    (mask, chr(0x1FB00 + index))
+    for index, mask in enumerate(mask for mask in range(1, 63) if mask not in (21, 42))
+)
 
 
 @lru_cache(maxsize=2)
@@ -36,6 +49,42 @@ def load_gif(path: Path) -> tuple[tuple[int, ...], tuple[Image.Image, ...]]:
     return tuple(deadlines), tuple(frames)
 
 
+def _average_color(pixels: list[tuple[int, int, int]]) -> Color:
+    red, green, blue = (sum(channel) // len(pixels) for channel in zip(*pixels, strict=True))
+    return Color.from_rgb(red, green, blue)
+
+
+def _render_blocks(image: Image.Image, width: int, height: int, subdivisions: int) -> Text:
+    """Mostra o raster com duas cores e quatro ou seis subpixels por célula."""
+    glyphs = _SEXTANT_GLYPHS if subdivisions == 3 else _QUADRANTS
+    raster = image.resize((width * 2, height * subdivisions), Image.Resampling.BOX).load()
+    assert raster is not None
+    rendered = Text(no_wrap=True)
+    for row in range(height):
+        if row:
+            rendered.append("\n")
+        for column in range(width):
+            pixels = [
+                raster[column * 2 + x, row * subdivisions + y]
+                for y in range(subdivisions)
+                for x in range(2)
+            ]
+            brightness = [sum(pixel) for pixel in pixels]
+            threshold = (min(brightness) + max(brightness)) / 2
+            light, dark = [], []
+            mask = 0
+            for index, (pixel, value) in enumerate(zip(pixels, brightness, strict=True)):
+                if value > threshold:
+                    light.append(pixel)
+                    mask |= 1 << index
+                else:
+                    dark.append(pixel)
+            background = _average_color(dark)
+            foreground = _average_color(light) if light else None
+            rendered.append(glyphs[mask], Style(color=foreground, bgcolor=background))
+    return rendered
+
+
 class GifAnimation(Center):
     DEFAULT_CSS = """
     GifAnimation { width: 100%; height: auto; }
@@ -47,9 +96,17 @@ class GifAnimation(Center):
         self.state = state
         self._started = monotonic()
         self._shown = None
-        self._native = TerminalImage is SixelImage
-        image_widget = SixelImage if self._native else HalfcellImage
-        self._image = image_widget(id="pet-graphic", on_error=self._image_error)
+        # No Windows/ConPTY, a detecção de Sixel pode passar mesmo quando a
+        # imagem não é desenhada. Use o renderizador de células nesse caminho.
+        windows_terminal = bool(environ.get("WT_SESSION"))
+        self._subdivisions = 3 if windows_terminal else 2 if platform == "win32" else 0
+        self._native = TerminalImage is SixelImage and not self._subdivisions
+        self._image: Static | SixelImage | HalfcellImage
+        if self._subdivisions:
+            self._image = Static(id="pet-graphic", markup=False)
+        else:
+            image_widget = SixelImage if self._native else HalfcellImage
+            self._image = image_widget(id="pet-graphic", on_error=self._image_error)
         self._failed = False
         self._cell_bounds: tuple[int, int] | None = None
 
@@ -109,13 +166,14 @@ class GifAnimation(Center):
             self._cell_bounds = (width, height)
         frame = (self.state, index, width, height)
         if frame != self._shown:
-            if self._native:
+            if isinstance(self._image, Static):
+                self._image.update(_render_blocks(image, width, height, self._subdivisions))
+            elif self._native:
                 size = (width * cells.width, height * cells.height)
-                resampling = Image.Resampling.NEAREST
+                self._image.image = image.resize(size, Image.Resampling.NEAREST)
             else:
                 # Cada célula tem dois pixels nesta representação. A média de área
                 # reduz serrilhado em detalhes que ficam menores que um bloco.
                 size = (width, height * 2)
-                resampling = Image.Resampling.BOX
-            self._image.image = image.resize(size, resampling)
+                self._image.image = image.resize(size, Image.Resampling.BOX)
             self._shown = frame

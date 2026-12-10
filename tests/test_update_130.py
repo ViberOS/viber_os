@@ -9,8 +9,8 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from textual.widgets import Input, Select, Switch
-from textual_image.widget import HalfcellImage, SixelImage, get_cell_size
+from textual.widgets import Input, Select, Static, Switch
+from textual_image.widget import SixelImage, get_cell_size
 
 from modules import christmas
 from modules.achievements import main_achievements as achievements
@@ -285,17 +285,20 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             await pilot.press("escape")
             await pilot.pause(0.1)
 
-            await main_command("3")
+            with monkeypatch.context() as windows:
+                windows.setattr("modules.vibegotchi.gif_animation.platform", "win32")
+                windows.setattr("modules.vibegotchi.gif_animation.TerminalImage", SixelImage)
+                windows.delenv("WT_SESSION", raising=False)
+                await main_command("3")
             animation = app.screen.query_one(GifAnimation)
-            graphic = animation.query_one(HalfcellImage)
+            graphic = animation.query_one("#pet-graphic", Static)
             assert 0 < graphic.region.width <= 32 and 0 < graphic.region.height <= 9
-            assert graphic.image.size == (graphic.region.width, 2 * graphic.region.height)
             graphic_rows = app.screen._compositor.render_strips()[graphic.region.y:graphic.region.bottom]
-            assert any("▄" in line.text or "▀" in line.text for line in graphic_rows)
-            still = graphic.image
+            assert any(any(char in "▘▝▖▗▚▞" for char in line.text) for line in graphic_rows)
+            still = animation._shown
             settings.animations = True
             await pilot.pause(0.25)
-            assert graphic.image is not still
+            assert animation._shown != still
             open_gif = Mock(side_effect=AssertionError("A tela do pet não deve abrir um visualizador"))
             monkeypatch.setattr("webbrowser.open", open_gif)
             await pilot.press("g")
@@ -315,8 +318,21 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             await pilot.press("escape")
             await pilot.pause(0.1)
 
+            with monkeypatch.context() as terminal:
+                terminal.setenv("WT_SESSION", "test")
+                terminal.setattr("modules.vibegotchi.gif_animation.TerminalImage", SixelImage)
+                await main_command("3")
+                graphic = app.screen.query_one("#pet-graphic", Static)
+                assert (graphic.region.width, graphic.region.height) == (32, 9)
+                assert any(0x1FB00 <= ord(char) <= 0x1FB3B for char in graphic.render().plain)
+                assert not app.screen.query(SixelImage)
+                await pilot.press("escape")
+                await pilot.pause(0.1)
+
             with monkeypatch.context() as native:
+                native.setattr("modules.vibegotchi.gif_animation.platform", "linux")
                 native.setattr("modules.vibegotchi.gif_animation.TerminalImage", SixelImage)
+                native.delenv("WT_SESSION", raising=False)
                 await main_command("3")
                 native_graphic = app.screen.query_one(SixelImage)
                 cells = get_cell_size()
