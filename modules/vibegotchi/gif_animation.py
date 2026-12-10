@@ -4,14 +4,12 @@ from bisect import bisect_right
 from functools import lru_cache
 from pathlib import Path
 from time import monotonic
-import webbrowser
 
 from PIL import Image, ImageSequence
 from textual.app import ComposeResult
 from textual.containers import Center
-from textual.widget import Widget
 from textual.widgets import Static
-from textual_image.widget import HalfcellImage
+from textual_image.widget import HalfcellImage, Image as TerminalImage, SixelImage, get_cell_size
 
 from modules.core.logger import logger
 from modules.core.paths import MEDIA_DIR
@@ -19,6 +17,8 @@ from modules.core.settings import settings
 
 
 _GIF_DIR = MEDIA_DIR / "vibegotchi"
+_MAX_COLUMNS = 32
+_MAX_ROWS = 9
 
 
 @lru_cache(maxsize=2)
@@ -39,7 +39,6 @@ def load_gif(path: Path) -> tuple[tuple[int, ...], tuple[Image.Image, ...]]:
 class GifAnimation(Center):
     DEFAULT_CSS = """
     GifAnimation { width: 100%; height: auto; }
-    GifAnimation #pet-graphic { width: auto; }
     GifAnimation #gif-help { width: 100%; height: auto; text-align: center; color: $warning; }
     """
 
@@ -48,9 +47,11 @@ class GifAnimation(Center):
         self.state = state
         self._started = monotonic()
         self._shown = None
-        self._image = HalfcellImage(id="pet-graphic", on_error=self._image_error)
+        self._native = TerminalImage is SixelImage
+        image_widget = SixelImage if self._native else HalfcellImage
+        self._image = image_widget(id="pet-graphic", on_error=self._image_error)
         self._failed = False
-        self._last_height = None
+        self._cell_bounds: tuple[int, int] | None = None
 
     @property
     def path(self) -> Path:
@@ -63,10 +64,17 @@ class GifAnimation(Center):
         self._display_frame()
         self.set_interval(0.04, self._display_frame)
 
-    def _image_error(self, error: Exception) -> Static:
-        self._failed = True
+    def _image_error(self, error: Exception) -> Static | HalfcellImage:
         logger.warning("Could not display the VibeGotchi GIF: %s", error)
-        return Static("Pressione G para abrir o GIF original.", id="gif-help")
+        if self._native:
+            self._native = False
+            self._cell_bounds = None
+            self._shown = None
+            fallback = HalfcellImage(on_error=self._image_error)
+            self._image = fallback
+            return fallback
+        self._failed = True
+        return Static("Animação indisponível.", id="gif-help")
 
     def show_state(self, state: str) -> None:
         if state != self.state:
@@ -77,24 +85,37 @@ class GifAnimation(Center):
     def _display_frame(self) -> None:
         if self._failed or not self.display or self.screen is not self.app.screen:
             return
-        parent = self.parent
-        bounds = parent.content_size if isinstance(parent, Widget) else self.screen.size
-        height = max(3, min(28, (bounds.width - 2) // 4, bounds.height - 5))
-        if self._last_height != height:
-            self._image.styles.height = height
-            self._last_height = height
+        columns = min(_MAX_COLUMNS, self.content_size.width)
+        if not columns:
+            return
         try:
             deadlines, frames = load_gif(self.path)
         except OSError as error:
+            self._native = False
             self._image.display = False
             self.mount(self._image_error(error))
             return
         elapsed = int((monotonic() - self._started) * 1000)
         index = bisect_right(deadlines, elapsed % deadlines[-1]) if settings.animations else 0
-        frame = (self.state, index)
+        image = frames[index]
+        cells = get_cell_size()
+        rows = columns * cells.width * image.height // (cells.height * image.width)
+        height = max(1, min(_MAX_ROWS, rows))
+        fitted_columns = round(height * cells.height * image.width / (cells.width * image.height))
+        width = max(1, min(columns, fitted_columns))
+        if self._cell_bounds != (width, height):
+            self._image.styles.width = width
+            self._image.styles.height = height
+            self._cell_bounds = (width, height)
+        frame = (self.state, index, width, height)
         if frame != self._shown:
-            self._image.image = frames[index]
+            if self._native:
+                size = (width * cells.width, height * cells.height)
+                resampling = Image.Resampling.NEAREST
+            else:
+                # Cada célula tem dois pixels nesta representação. A média de área
+                # reduz serrilhado em detalhes que ficam menores que um bloco.
+                size = (width, height * 2)
+                resampling = Image.Resampling.BOX
+            self._image.image = image.resize(size, resampling)
             self._shown = frame
-
-    def open_original(self) -> bool:
-        return webbrowser.open(self.path.resolve().as_uri())

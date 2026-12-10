@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 from textual.widgets import Input, Select, Switch
-from textual_image.widget import HalfcellImage
+from textual_image.widget import HalfcellImage, SixelImage, get_cell_size
 
 from modules import christmas
 from modules.achievements import main_achievements as achievements
@@ -288,21 +288,43 @@ def test_textual_navigation_theme_and_christmas(clock, saves, monkeypatch):
             await main_command("3")
             animation = app.screen.query_one(GifAnimation)
             graphic = animation.query_one(HalfcellImage)
-            assert graphic.image.size == (512, 288)
+            assert 0 < graphic.region.width <= 32 and 0 < graphic.region.height <= 9
+            assert graphic.image.size == (graphic.region.width, 2 * graphic.region.height)
             graphic_rows = app.screen._compositor.render_strips()[graphic.region.y:graphic.region.bottom]
             assert any("▄" in line.text or "▀" in line.text for line in graphic_rows)
             still = graphic.image
             settings.animations = True
             await pilot.pause(0.25)
             assert graphic.image is not still
-            open_gif = Mock(return_value=True)
-            monkeypatch.setattr("modules.vibegotchi.gif_animation.webbrowser.open", open_gif)
+            open_gif = Mock(side_effect=AssertionError("A tela do pet não deve abrir um visualizador"))
+            monkeypatch.setattr("webbrowser.open", open_gif)
             await pilot.press("g")
-            open_gif.assert_called_once_with(animation.path.resolve().as_uri())
+            open_gif.assert_not_called()
+            assert animation.state == "idle"
             await pilot.press("down", "enter")
             assert animation.state == "happy"
+            assert app.screen.query_one("#pet-action-1").has_class("selected")
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            assert all(any(action in line for line in rows) for action in pet_ui.ACOES)
+            await pilot.resize_terminal(100, 38)
+            await pilot.pause(0.2)
+            assert graphic.region.width == 32 and graphic.region.height == 9
+            rows = [line.text for line in app.screen._compositor.render_strips()]
+            for action in pet_ui.ACOES:
+                assert any(action in line for line in rows)
             await pilot.press("escape")
             await pilot.pause(0.1)
+
+            with monkeypatch.context() as native:
+                native.setattr("modules.vibegotchi.gif_animation.TerminalImage", SixelImage)
+                await main_command("3")
+                native_graphic = app.screen.query_one(SixelImage)
+                cells = get_cell_size()
+                assert native_graphic.image.size == (32 * cells.width, 9 * cells.height)
+                assert any("\x1bP" in line.text for line in app.screen._compositor.render_strips())
+                await pilot.press("escape")
+                await pilot.pause(0.1)
+            await pilot.resize_terminal(42, 16)
 
             await main_command("6")
             app.screen.query_one("#command", Input).value = "Christmas"
