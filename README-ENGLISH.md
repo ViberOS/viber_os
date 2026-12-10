@@ -121,7 +121,7 @@ Fullness, energy, and mood range from 0 to 100. The pet gets sick when all three
 
 Existing saves keep the pet’s name, care attributes, and feeding count. The first write in the new format keeps a backup at `save.json.1.2.bak`. Players who earned the retired Transcendence achievement keep it in their history. Gender preference changes the perfect-care achievement’s title.
 
-Vibe Invaders uses a 44-column, 24-row playfield, with additional room for the Dynamic Island.
+Vibe Invaders uses a 44-column, 24-row playfield. The Dynamic Island reserves one row above the interface.
 
 ---
 
@@ -154,7 +154,7 @@ Some secrets are meant to be discovered. 👀
 
 ## 🏆 Achievements
 
-The Dynamic Island displays the title, description, and rarity of each newly unlocked achievement. Rare achievements have an ASCII animation that can be disabled in settings.
+The Dynamic Island shows music in a centered capsule. When there is free space below, a framed notification shows the achievement title, description, and rarity. In a tight layout, the capsule displays the notification. The animated highlight for rare achievements can be disabled in settings.
 
 ---
 

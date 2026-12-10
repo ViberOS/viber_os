@@ -124,7 +124,7 @@ Saciedade, energia e humor vão de 0 a 100. O pet adoece quando os três indicad
 
 Saves antigos preservam nome, indicadores e contador de alimentação. Na primeira gravação no formato novo, o ViberOS guarda uma cópia em `save.json.1.2.bak`. A conquista histórica Transcendência continua visível para os perfis que já a obtiveram. A preferência de gênero altera apenas o título exibido para a conquista de cuidado perfeito.
 
-O campo de jogo de Vibe Invaders ocupa 44 colunas e 24 linhas, com espaço adicional para a Dynamic Island.
+O campo de jogo de Vibe Invaders ocupa 44 colunas e 24 linhas. A Dynamic Island reserva uma linha acima da interface.
 
 ---
 
@@ -157,7 +157,7 @@ Alguns segredos precisam ser descobertos. 👀
 
 ## 🏆 Conquistas
 
-O sistema possui conquistas ligadas ao uso do ViberOS, Vibe Invaders, VibeGotchi, Calendário e segredos do sistema. Quando uma conquista é desbloqueada, a Dynamic Island mostra título, descrição e raridade. As raras têm uma animação ASCII que pode ser desativada nas configurações.
+O sistema possui conquistas ligadas ao uso do ViberOS, Vibe Invaders, VibeGotchi, Calendário e segredos do sistema. A Dynamic Island mostra a música em uma cápsula centralizada. Quando há espaço livre abaixo, a moldura da conquista exibe título, descrição e raridade. Em espaço apertado, a própria cápsula mostra o aviso. O destaque animado das conquistas raras pode ser desativado nas configurações.
 
 ---
 

@@ -368,8 +368,14 @@ class VibeInvadersScreen(Screen):
     VibeInvadersScreen { background: $background; align: center middle; }
     """
     def compose(self) -> ComposeResult:
+        from modules.space_invader.config import HEIGHT, WIDTH
         from modules.space_invader.widget import VibeInvadersWidget
-        yield VibeInvadersWidget()
+        view = VibeInvadersWidget()
+        # A região do widget acompanha o painel real de 44×24. A ilha
+        # pode ocupar a margem acima dele sem tocar na área do jogo.
+        view.styles.max_width = WIDTH + 4
+        view.styles.max_height = HEIGHT + 4
+        yield view
 
     def prepare_for_close(self) -> None:
         caixa_som.pausar_musica()
@@ -388,6 +394,7 @@ class ViberOSApp(App[bool]):
     ]
 
     CSS = "Screen { background: $background; }"
+    CSS_PATH = "dynamic_island.tcss"
 
     def __init__(self, username: str, display_name: str):
         super().__init__()
@@ -405,13 +412,15 @@ class ViberOSApp(App[bool]):
         caixa_som.set_scheduler(lambda delay, callback: self.set_timer(delay, callback))
         self.set_interval(0.5, caixa_som.atualizar_playlist)
         self.set_interval(0.15, self._refresh_island)
-        self.install_screen(MainMenuScreen(self.username, self.display_name), name="main_menu")
+        main_menu = MainMenuScreen(self.username, self.display_name)
+        self.island.attach(main_menu)
+        self.install_screen(main_menu, name="main_menu")
         self.install_screen(VibashScreen(self.username, self.display_name), name="vibash")
         self.push_screen("main_menu")
 
-    async def _refresh_island(self) -> None:
+    def _refresh_island(self) -> None:
         if self.screen.is_mounted:
-            await self.island.refresh(self.screen)
+            self.island.refresh(self.screen)
 
     def on_unmount(self) -> None:
         caixa_som.clear_scheduler()
@@ -424,7 +433,10 @@ class ViberOSApp(App[bool]):
         callback de ``push_screen`` + ``Screen.dismiss`` mantém o lifecycle no
         fluxo esperado pelo Textual.
         """
-        self.push_screen(screen, callback=self._after_view_closed)
+        target = self.get_screen(screen)
+        if not target.is_attached:
+            self.island.attach(target)
+        self.push_screen(target, callback=self._after_view_closed)
 
     def _after_view_closed(self, _result: object = None) -> None:
         try:
@@ -505,7 +517,9 @@ class ViberOSApp(App[bool]):
         except Exception:
             logger.exception("Could not stop music before shutdown")
         from modules.ui.lifecycle import make_shutdown_screen
-        self.push_screen(make_shutdown_screen(self._finish_shutdown))
+        shutdown_screen = make_shutdown_screen(self._finish_shutdown)
+        self.island.attach(shutdown_screen)
+        self.push_screen(shutdown_screen)
 
     def _finish_shutdown(self) -> None:
         logger.info("ViberOS shutdown completed in Textual UI")

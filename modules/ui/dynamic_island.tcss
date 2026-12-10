@@ -1,0 +1,69 @@
+Screen {
+    layers: island-notice default;
+}
+
+IslandRow {
+    dock: top;
+    width: 100%;
+    height: 1;
+    background: transparent;
+}
+
+IslandStatus {
+    width: auto;
+    max-width: 100%;
+    height: 1;
+    background: $surface;
+    color: $text;
+    text-align: center;
+    text-wrap: nowrap;
+}
+
+IslandStatus > .island-status--signal {
+    color: $primary;
+}
+
+IslandStatus > .island-status--end {
+    color: $surface;
+    background: $background;
+}
+
+IslandStatus.rare {
+    color: #ffd092;
+    background: #242017;
+}
+
+IslandStatus.rare > .island-status--end {
+    color: #242017;
+}
+
+IslandNotice {
+    display: none;
+    layer: island-notice;
+    position: absolute;
+    background: $surface;
+    color: $text-muted;
+    text-wrap: nowrap;
+}
+
+IslandNotice > .island-notice--border {
+    color: $secondary;
+}
+
+IslandNotice > .island-notice--title {
+    color: $primary;
+    text-style: bold;
+}
+
+IslandNotice.rare > .island-notice--border {
+    color: #846741;
+}
+
+IslandNotice.rare > .island-notice--title {
+    color: #ffd092;
+}
+
+IslandNotice > .island-notice--spark {
+    color: #ffd092;
+    text-style: bold;
+}

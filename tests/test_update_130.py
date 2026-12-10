@@ -27,6 +27,7 @@ from modules.core.storage import load_json, save_json
 from modules.shell.commands import CommandProcessor
 from modules.ui.app import ViberOSApp
 from modules.ui.ascii_animation import AsciiAnimation, load_ascii_animations
+from modules.ui.dynamic_island import IslandNotice
 from modules.ui.lifecycle import UserSetupApp
 from modules.space_invader.widget import VibeInvadersWidget
 from modules.vibegotchi import main_vibegotchi as pet_ui
@@ -535,5 +536,93 @@ def test_textual_island_queues_rare_alerts_and_survives_navigation(saves, monkey
             await pilot.press("escape")
             await pilot.pause(0.15)
             assert app.screen.query_one("#classic-command", Input).has_focus
+
+    asyncio.run(scenario())
+
+
+def test_island_keeps_the_invaders_arena_fixed_during_track_changes_and_achievements(saves, monkeypatch):
+    now = [100.0]
+    playback = [("Code Line.mp3", "playing")]
+    monkeypatch.setattr("modules.ui.dynamic_island.monotonic", lambda: now[0])
+    monkeypatch.setattr(caixa_som, "playback_status", lambda: playback[0])
+    for method in ("init", "garantir_playlist", "atualizar_playlist", "pausar_musica"):
+        monkeypatch.setattr(caixa_som, method, lambda *args, **kwargs: None)
+    for method in ("play_music", "stop_music"):
+        monkeypatch.setattr(f"modules.space_invader.sound.{method}", Mock())
+    monkeypatch.setattr("modules.space_invader.widget.Game.update", lambda _: None)
+    monkeypatch.setattr("modules.space_invader.widget.load_style", lambda: "retro")
+    monkeypatch.setattr("modules.space_invader.widget.load_highscore", lambda: 0)
+
+    async def scenario():
+        app = ViberOSApp("tester", "Tester")
+        async with app.run_test(size=(60, 34)) as pilot:
+            await pilot.pause(0.2)
+            app.open_module("vibe_invaders")
+            await pilot.pause(0.25)
+            await pilot.press("enter")
+            await pilot.pause(0.15)
+            screen = app.screen
+            game = screen.query_one(VibeInvadersWidget)
+            capsule = screen.query_one("#dynamic-island", Static)
+            card = screen.query_one(IslandNotice)
+            arena = game.region
+            assert game._viber_state == "game" and (arena.width, arena.height) == (44, 24)
+            assert capsule.region.height == 1 and capsule.region.width < screen.size.width
+            assert not card.display
+
+            def arena_rows():
+                return [row.text for row in screen._compositor.render_strips()[arena.y:arena.bottom]]
+
+            baseline = arena_rows()
+            now[0] += 3
+            await pilot.pause(0.18)
+            compact_width = capsule.region.width
+            playback[0] = ("Variable.mp3", "playing")
+            await pilot.pause(0.18)
+            assert "Variable · Nova faixa" in capsule.render().plain and capsule.region.width > compact_width
+            assert game.region == arena and arena_rows() == baseline
+
+            assert achievements.desbloquear("cal_primeira_vez")
+            await pilot.pause(0.18)
+            assert card.display and not card.has_class("rare")
+            assert card.region.y == 1 and card.region.bottom <= arena.y
+            assert "Que dia é hoje? · Comum" in card.render().plain
+            assert "Acesse o calendário pela primeira vez" in card.render().plain
+            assert "Variable" in capsule.render().plain
+            assert game.region == arena and arena_rows() == baseline
+
+            assert achievements.desbloquear("pet_perfect_care")
+            now[0] += 5
+            await pilot.pause(0.18)
+            assert card.display and card.has_class("rare")
+            assert "Tutor do Ano · Rara" in card.render().plain
+            before = card.render().plain
+            now[0] += 0.25
+            await pilot.pause(0.18)
+            assert card.render().plain != before and "•" in card.render().plain
+            settings.animations = False
+            await pilot.pause(0.18)
+            assert "•" not in card.render().plain
+            assert game.region == arena and arena_rows() == baseline
+
+            await pilot.resize_terminal(44, 25)
+            await pilot.pause(0.18)
+            assert not card.display and "Tutor do Ano · Rara" in capsule.render().plain
+            assert (game.region.y, game.region.width, game.region.height) == (1, 44, 24)
+            assert game._viber_game is not None
+            ship_position = game._viber_game.player_pos
+            await pilot.press("right")
+            assert game._viber_game.player_pos == ship_position + 1
+
+            now[0] += 3
+            await pilot.pause(0.18)
+            assert "Deixe os três indicadores" in capsule.render().plain
+            now[0] += 2
+            await pilot.pause(0.18)
+            assert "Variable" in capsule.render().plain and "Rara" not in capsule.render().plain
+            assert (game.region.y, game.region.width, game.region.height) == (1, 44, 24)
+            playback[0] = ("Uma faixa com um nome maior do que a largura do terminal.mp3", "paused")
+            await pilot.pause(0.18)
+            assert "Em pausa" in capsule.render().plain and capsule.region.height == 1
 
     asyncio.run(scenario())
