@@ -185,8 +185,10 @@ Supported operators: `+`, `-`, `*`, `/`, `//`, `%`, `**`, and `()`.
 
 Install dependencies:
 
+Requires **Python 3.12 or newer**.
+
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 Run ViberOS:

@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 2026-12-25
 
 ### Added
 
@@ -24,7 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - VibeGotchi displays its animation using colored blocks, including in terminals without Sixel support.
 - The main menu opens directly in Textual. Track selection is saved once playback begins.
 
-## [1.2.2] - Unreleased
+### Requirements
+
+- Python 3.12 or newer.
+
+## [1.2.2] - 2026-12-09
 
 - Back up invalid profile data before offering to create a new profile.
 - Preserve the mute setting and selected track at sign-in.

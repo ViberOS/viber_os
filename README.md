@@ -186,7 +186,7 @@ Operadores suportados: `+`, `-`, `*`, `/`, `//`, `%`, `**` e `()`.
 
 ## 🛠️ Execução e testes
 
-Instale as dependências:
+Requer **Python 3.12 ou superior**. Instale as dependências:
 
 ```bash
 pip install -r requirements.txt

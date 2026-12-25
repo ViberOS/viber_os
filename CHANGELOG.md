@@ -6,7 +6,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ---
 
-## [1.3.0] - Não publicada
+## [1.3.0] - 25-12-2026
 
 ### Adicionado
 
@@ -24,7 +24,11 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - O VibeGotchi mostra a animação em blocos coloridos, inclusive em terminais sem suporte a Sixel.
 - O menu principal inicia diretamente no Textual. A seleção de faixas só é salva após a reprodução começar.
 
-## [1.2.2] - Não publicada
+### Requisitos
+
+- Python 3.12 ou superior.
+
+## [1.2.2] - 09-12-2026
 
 - Preserva uma cópia do perfil inválido antes de oferecer novo cadastro.
 - Preserva o mudo e a faixa escolhida ao entrar.
